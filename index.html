@@ -13553,6 +13553,34 @@ help=function(from){
 window.__SLC4P={state:P4,enable:function(){enable4P('fox','piyo');},disable:disable4P,setKb:function(v){P4.kb=!!v;if(v){if(P4.savedKbMode===null)P4.savedKbMode=input.kbMode;input.kbMode=true;}return P4.kb;},count:function(){return slc2PlayerCount;}};
 })();
 <\/script>
+<script>
+/* STUDIO TOMO 連携（追加コード）: 2人協力モードの結果を親ページへ中継し、
+   スコアカード生成と共通メダル付与を受けられるようにする。本体処理は無改変。 */
+(function(){
+  if (typeof finishPanel !== 'function' || finishPanel.__stCoopRelay) return;
+  var orig = finishPanel;
+  var wrapped = function(timeout){
+    var r = orig.apply(this, arguments);
+    try {
+      if (typeof state !== 'undefined' && state) {
+        var delivered = state.ordersServed|0, total = state.ordersTotal|0;
+        var stars = (delivered>=total && state.burns===0 && state.lateOrders===0) ? 3 : (delivered>=total-1 ? 2 : (delivered>=1 ? 1 : 0));
+        var score = Math.round(state.score + (!timeout ? state.timeLeft*4 : 0));
+        var recipe = '';
+        try { recipe = (typeof RECIPES !== 'undefined' && RECIPES[level] && RECIPES[level].name) || ''; } catch(e) {}
+        var headline = delivered>=total ? '🎉 給食を届けたよ！' : (timeout ? '⏰ 給食の時間！' : '🎉 ナイスチーム！');
+        parent.postMessage({type:'SLC2_COOP_RESULT', completed: delivered>=total, timeout: !!timeout, score: score,
+          delivered: delivered, totalOrders: total, stars: stars, burns: state.burns|0,
+          bestChain: state.bestChain|0, stage: (typeof level!=='undefined' ? level : 0), recipe: recipe,
+          players: (typeof slc2PlayerCount!=='undefined' ? slc2PlayerCount : 2), headline: headline}, '*');
+      }
+    } catch(e) {}
+    return r;
+  };
+  wrapped.__stCoopRelay = true;
+  finishPanel = wrapped;
+})();
+<\/script>
 </body></html>
 </script>
 
@@ -15938,4 +15966,337 @@ button,.btn,.muteb,.levelbtn,.qualityChoice,.startBtnBig,.finishButton,
 .slc4p-btn.gray{background-image:linear-gradient(135deg,#b9c6cc,#8496a0)!important;}
 #overlay .slcAutoLanding #slcDeviceOpeningText{background-image:linear-gradient(145deg,rgba(252,255,255,.82),rgba(233,246,249,.72))!important;}
 </style>
+<script id="st-coop-bridge-v1">
+/* ============================================================
+   STUDIO TOMO 2人協力ブリッジ v1.0（追加レイヤー）
+   SCHOOL LUNCH COOK 2 の2人協力モードは iframe 内の別ゲームのため、
+   結果が親ドキュメントへ届かず、スコアカード／共通メダルが発火しなかった。
+   本ブリッジは iframe からの結果メッセージ（SLC2_COOP_RESULT）を受けて、
+   ・クリア時に共通メダルを +1（STMedal 公式API経由・二重付与ガード付き）
+   ・結果パネル内に「スコアカードを作る」ボタンを差し込み、
+     既存スコアカードレイヤーと同一デザインのカードを生成する。
+   本体・既存レイヤーのコードは一切改変していない（読み取りと追加のみ）。
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__ST_COOP_BRIDGE__) return;
+  var API = { version: '1.0', lastResult: null, medalsAwarded: 0, cardsGenerated: 0, lastCanvas: null };
+  window.__ST_COOP_BRIDGE__ = API;
+
+  var GAME_ID = 'school_lunch_cook2';
+  var GAME_TITLE = 'SCHOOL LUNCH COOK 2';
+  var COPY_LINE = '人事部長がゲーム作っちゃいました。';
+  var CREDIT = '© STUDIO TOMO';
+  var FONT = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif';
+  var lastKey = '', lastAt = 0;
+
+  function frame() { return document.getElementById('slcTwoGameFrame'); }
+  function todayStr() {
+    var d = new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate());
+  }
+
+  /* ---------- メダルトースト（記録レイヤーと同デザイン） ---------- */
+  var toastTimer = null;
+  function medalToast(n) {
+    try {
+      var el = document.getElementById('st-medal-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'st-medal-toast';
+        el.setAttribute('aria-live', 'polite');
+        el.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);z-index:2147482000;background:linear-gradient(135deg,#ffcf3f,#ff9d2e);color:#5a3400;font-family:"Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;font-weight:900;font-size:15px;padding:10px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(90,52,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;';
+        document.body.appendChild(el);
+      }
+      el.textContent = '🏅 共通メダル +' + n + '（残高 ' + window.STMedal.balance() + '枚）';
+      el.style.opacity = '1';
+      el.style.transform = 'translateX(-50%) translateY(0)';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(20px)'; }, 2600);
+    } catch (e) {}
+  }
+
+  function awardMedal(d) {
+    try {
+      if (!window.STMedal) return false;
+      var before = window.STMedal.balance();
+      window.STMedal.award(GAME_ID, 1, '2人協力クリア ' + (d.recipe || '') + ' スコア' + Number(d.score || 0).toLocaleString('ja-JP'));
+      if (window.STMedal.balance() > before) { medalToast(1); API.medalsAwarded++; return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  /* ---------- カード描画（既存スコアカードレイヤーと同一レイアウト） ---------- */
+  function fitFont(ctx, text, maxW, base, min, weight, family) {
+    var size = base;
+    while (size > min) {
+      ctx.font = weight + ' ' + size + 'px ' + family;
+      if (ctx.measureText(text).width <= maxW) break;
+      size -= 4;
+    }
+    ctx.font = weight + ' ' + size + 'px ' + family;
+    return size;
+  }
+  function wrapLines(ctx, text, maxW, maxLines) {
+    var chars = String(text || '').split(''), lines = [], cur = '';
+    for (var k = 0; k < chars.length; k++) {
+      if (ctx.measureText(cur + chars[k]).width > maxW && cur) { lines.push(cur); cur = chars[k]; if (lines.length >= maxLines) break; }
+      else cur += chars[k];
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    return lines;
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function buildCard(data, charImg) {
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#fff7e0'); g.addColorStop(0.55, '#ffedd6'); g.addColorStop(1, '#ffe3ec');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,176,58,.20)';
+    [[90, 120, 46], [980, 180, 34], [140, 1180, 30], [950, 1120, 52], [860, 90, 22], [210, 250, 18]].forEach(function (c) {
+      ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.strokeStyle = '#ffb03a'; ctx.lineWidth = 10;
+    roundRect(ctx, 28, 28, W - 56, H - 56, 44); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+    roundRect(ctx, 46, 46, W - 92, H - 92, 34); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#c47b12';
+    ctx.font = '800 34px ' + FONT;
+    ctx.fillText('★ SCORE CARD ★', W / 2, 108);
+    ctx.fillStyle = '#175471';
+    fitFont(ctx, GAME_TITLE, W - 180, 76, 34, '900', FONT);
+    ctx.fillText(GAME_TITLE, W / 2, 178);
+    ctx.fillStyle = '#e2600f';
+    var hs = fitFont(ctx, data.headline || 'クリア！', W - 160, 64, 30, '900', FONT);
+    var headLines = wrapLines(ctx, data.headline || 'クリア！', W - 160, 2);
+    headLines.forEach(function (ln, idx) { ctx.fillText(ln, W / 2, 258 + idx * (hs + 10)); });
+    var boxX = 240, boxY = 360, boxW = 600, boxH = 430;
+    if (charImg && charImg.naturalWidth > 0) {
+      var scale = Math.min(boxW / charImg.naturalWidth, boxH / charImg.naturalHeight);
+      var dw = charImg.naturalWidth * scale, dh = charImg.naturalHeight * scale;
+      ctx.save();
+      ctx.shadowColor = 'rgba(120,70,20,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+      ctx.drawImage(charImg, boxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#ffb03a';
+      ctx.font = '900 150px ' + FONT;
+      ctx.fillText('🍞', W / 2, boxY + boxH / 2);
+    }
+    var y = 856;
+    if (data.scoreLabel) {
+      ctx.fillStyle = '#175471';
+      fitFont(ctx, data.scoreLabel, W - 140, 84, 36, '900', FONT);
+      ctx.fillText(data.scoreLabel, W / 2, y);
+      y += 86;
+    }
+    ctx.fillStyle = '#4a7186';
+    (data.lines || []).slice(0, 3).forEach(function (ln) {
+      fitFont(ctx, ln, W - 160, 40, 24, '700', FONT);
+      ctx.fillText(ln, W / 2, y);
+      y += 54;
+    });
+    ctx.fillStyle = '#8a6d4a';
+    ctx.font = '700 38px ' + FONT;
+    ctx.fillText(todayStr(), W / 2, 1128);
+    ctx.fillStyle = '#175471';
+    fitFont(ctx, COPY_LINE, W - 140, 46, 26, '900', FONT);
+    ctx.fillText(COPY_LINE, W / 2, 1196);
+    ctx.fillStyle = '#8a6d4a';
+    ctx.font = '700 32px ' + FONT;
+    ctx.fillText(CREDIT, W / 2, 1262);
+    return cv;
+  }
+
+  /* ---------- プレビューモーダル（親ドキュメント側） ---------- */
+  var modalEl = null, lastCanvas = null, lastUrl = null;
+  function ensureStyle() {
+    if (document.getElementById('st-coop-bridge-style')) return;
+    var st = document.createElement('style');
+    st.id = 'st-coop-bridge-style';
+    st.textContent =
+      '#st-coop-card-modal{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(16,38,54,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}' +
+      '#st-coop-card-modal[hidden]{display:none}' +
+      '.st-coop-card{background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,248,232,.88));border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:16px;max-width:min(92vw,430px);width:100%;max-height:94dvh;overflow:auto;text-align:center;color:#175471;font-family:inherit}' +
+      '.st-coop-card h3{margin:2px 0 10px;font-size:17px;font-weight:900}' +
+      '.st-coop-card img.st-coop-preview{display:block;width:auto;max-width:100%;max-height:56dvh;margin:0 auto;border-radius:14px;box-shadow:0 10px 26px rgba(31,68,95,.28)}' +
+      '.st-coop-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:14px}' +
+      '.st-coop-actions button{appearance:none;border-radius:999px;border:1px solid rgba(255,255,255,.85);padding:11px 18px;min-height:46px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;color:#175471;background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.5));box-shadow:0 6px 16px rgba(31,68,95,.18)}' +
+      '.st-coop-actions button.st-coop-primary{background:linear-gradient(135deg,#ffd94d,#ffb03a);color:#5b3400;border-color:#ffe9a8}' +
+      '.st-coop-note{font-size:12px;color:#4a7186;margin:10px 0 0;line-height:1.6}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function fileName() { return 'studiotomo_scorecard_school_lunch_cook2_coop_' + todayStr().replace(/\//g, '-') + '.png'; }
+  function ensureModal() {
+    if (modalEl) return modalEl;
+    ensureStyle();
+    modalEl = document.createElement('div');
+    modalEl.id = 'st-coop-card-modal';
+    modalEl.hidden = true;
+    modalEl.innerHTML =
+      '<div class="st-coop-card" role="dialog" aria-modal="true" aria-label="スコアカードのプレビュー">' +
+      '<h3>スコアカードができました！</h3>' +
+      '<img class="st-coop-preview" alt="生成したスコアカード画像">' +
+      '<div class="st-coop-actions">' +
+      '<button type="button" class="st-coop-primary" data-act="download">⬇ ダウンロード</button>' +
+      '<button type="button" data-act="share">共有する</button>' +
+      '<button type="button" data-act="close">とじる</button>' +
+      '</div>' +
+      '<p class="st-coop-note"></p>' +
+      '</div>';
+    document.body.appendChild(modalEl);
+    modalEl.addEventListener('click', function (e) {
+      if (e.target === modalEl) { modalEl.hidden = true; return; }
+      var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'close') modalEl.hidden = true;
+      else if (act === 'download') downloadCard();
+      else if (act === 'share') shareCard();
+    });
+    return modalEl;
+  }
+  function downloadCard() {
+    if (!lastCanvas) return;
+    lastCanvas.toBlob(function (blob) {
+      if (!blob) return;
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = fileName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }, 'image/png');
+  }
+  function shareCard() {
+    var note = modalEl.querySelector('.st-coop-note');
+    if (!lastCanvas || !navigator.canShare || !navigator.share) {
+      if (note) note.textContent = 'この環境では共有に対応していないため、ダウンロードをご利用ください。';
+      return;
+    }
+    lastCanvas.toBlob(function (blob) {
+      if (!blob) return;
+      var file = new File([blob], fileName(), { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: GAME_TITLE + ' スコアカード', text: COPY_LINE }).catch(function () {});
+      } else if (note) {
+        note.textContent = 'この環境では画像の共有に対応していないため、ダウンロードをご利用ください。';
+      }
+    }, 'image/png');
+  }
+  function loadImage(src) {
+    return new Promise(function (resolve) {
+      if (!src) return resolve(null);
+      var im = new Image();
+      var done = false;
+      var to = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 6000);
+      im.onload = function () { if (!done) { done = true; clearTimeout(to); resolve(im); } };
+      im.onerror = function () { if (!done) { done = true; clearTimeout(to); resolve(null); } };
+      im.src = src;
+    });
+  }
+  function generateCard(d) {
+    var stars = Math.max(0, Math.min(3, d.stars | 0));
+    var lines = [];
+    if (d.recipe) lines.push(d.recipe + '（' + (d.players || 2) + '人協力）');
+    lines.push('届けた注文 ' + (d.delivered | 0) + ' / ' + (d.totalOrders | 0) + '組');
+    lines.push('星 ' + stars + 'つ' + (d.burns ? ' ／ 焦げ ' + (d.burns | 0) + '回' : ' ／ 焦げなし'));
+    var data = {
+      headline: d.headline || (d.completed ? '🎉 給食を届けたよ！' : '結果'),
+      scoreLabel: '協力ポイント ' + Number(d.score || 0).toLocaleString('ja-JP') + ' 点',
+      lines: lines
+    };
+    var artSrc = null;
+    try {
+      var f = frame();
+      var idoc = f && f.contentDocument;
+      var art = idoc && idoc.querySelector('.slc2ResultArt');
+      if (art) artSrc = art.currentSrc || art.src;
+    } catch (e) {}
+    return loadImage(artSrc).then(function (img) {
+      var cv = buildCard(data, img);
+      lastCanvas = cv;
+      API.lastCanvas = cv;
+      API.cardsGenerated++;
+      ensureModal();
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = cv.toDataURL('image/png');
+      modalEl.querySelector('.st-coop-preview').src = lastUrl;
+      var note = modalEl.querySelector('.st-coop-note');
+      var canShareFiles = false;
+      try {
+        canShareFiles = !!(navigator.canShare && navigator.share &&
+          navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })] }));
+      } catch (e) { canShareFiles = false; }
+      var shareBtn = modalEl.querySelector('button[data-act="share"]');
+      if (shareBtn) shareBtn.style.display = canShareFiles ? '' : 'none';
+      if (note) note.textContent = canShareFiles ? 'ダウンロードか共有で保存できます。' : '「ダウンロード」でPNG画像を保存できます。';
+      modalEl.hidden = false;
+      return cv;
+    });
+  }
+
+  /* ---------- 結果パネル（iframe内）へボタン差し込み ---------- */
+  var BTN_CSS = 'appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 4px;padding:12px 22px;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.85);background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.38));box-shadow:0 8px 22px rgba(31,68,95,.22),inset 0 1px 0 rgba(255,255,255,.9);color:#175471;font-weight:800;font-size:15px;letter-spacing:.02em;cursor:pointer;touch-action:manipulation;font-family:inherit;';
+  function injectButton(d) {
+    var f = frame();
+    if (!f) return false;
+    var doc = null;
+    try { doc = f.contentDocument; } catch (e) { return false; }
+    if (!doc) return false;
+    var panel = doc.querySelector('.slc2ResultStage');
+    if (!panel) return false;
+    if (doc.getElementById('stCoopCardBtn')) return true;
+    var host = panel.querySelector('.menuActions') || panel;
+    var btn = doc.createElement('button');
+    btn.id = 'stCoopCardBtn';
+    btn.type = 'button';
+    btn.className = 'cta secondary';
+    btn.textContent = '🖼 スコアカードを作る';
+    btn.setAttribute('aria-label', 'スコアカード画像を作る');
+    btn.style.cssText = BTN_CSS;
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      generateCard(d);
+    });
+    host.appendChild(btn);
+    return true;
+  }
+
+  /* ---------- 結果メッセージ受信 ---------- */
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.type !== 'SLC2_COOP_RESULT') return;
+    var f = frame();
+    if (!f || e.source !== f.contentWindow) return;
+    var key = [d.completed ? 1 : 0, d.score | 0, d.delivered | 0, d.totalOrders | 0, d.stage | 0].join('|');
+    var now = Date.now();
+    if (key === lastKey && now - lastAt < 5000) return; // 同一結果の二重送信ガード
+    lastKey = key; lastAt = now;
+    API.lastResult = d;
+    if (d.completed) awardMedal(d);
+    var tries = 0;
+    (function attempt() {
+      if (injectButton(d)) return;
+      if (++tries < 12) setTimeout(attempt, 300);
+    })();
+  });
+
+  API.generateLastCard = function () {
+    if (!API.lastResult) return Promise.reject(new Error('no coop result yet'));
+    return generateCard(API.lastResult);
+  };
+})();
+</script>
 </body></html>
