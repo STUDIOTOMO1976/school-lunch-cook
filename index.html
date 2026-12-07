@@ -15027,4 +15027,826 @@ button,.btn,.muteb,.levelbtn,.qualityChoice,.startBtnBig,.finishButton,
 })();
 </script>
 
+<style id="st-scorecard-style">
+
+.st-scorecard-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 4px;padding:12px 22px;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.85);background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.38));-webkit-backdrop-filter:blur(10px) saturate(1.5);backdrop-filter:blur(10px) saturate(1.5);box-shadow:0 8px 22px rgba(31,68,95,.22),inset 0 1px 0 rgba(255,255,255,.9);color:#175471;font-weight:800;font-size:15px;letter-spacing:.02em;cursor:pointer;touch-action:manipulation;font-family:inherit}
+.st-scorecard-btn:hover,.st-scorecard-btn:focus-visible{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,244,214,.6));outline:2px solid rgba(243,164,78,.75);outline-offset:2px}
+.st-scorecard-btn:active{transform:translateY(1px)}
+.st-scorecard-wrap{display:flex;justify-content:center;width:100%}
+#st-scorecard-modal{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(16,38,54,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#st-scorecard-modal[hidden]{display:none}
+.st-scorecard-card{background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,248,232,.88));border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:16px;max-width:min(92vw,430px);width:100%;max-height:94dvh;overflow:auto;text-align:center;color:#175471;font-family:inherit}
+.st-scorecard-card h3{margin:2px 0 10px;font-size:17px;font-weight:900}
+.st-scorecard-card img.st-scorecard-preview{display:block;width:auto;max-width:100%;max-height:56dvh;margin:0 auto;border-radius:14px;box-shadow:0 10px 26px rgba(31,68,95,.28)}
+.st-scorecard-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:14px}
+.st-scorecard-actions button{appearance:none;border-radius:999px;border:1px solid rgba(255,255,255,.85);padding:11px 18px;min-height:46px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;color:#175471;background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.5));box-shadow:0 6px 16px rgba(31,68,95,.18)}
+.st-scorecard-actions button.st-scorecard-primary{background:linear-gradient(135deg,#ffd94d,#ffb03a);color:#5b3400;border-color:#ffe9a8}
+.st-scorecard-note{font-size:12px;color:#4a7186;margin:10px 0 0;line-height:1.6}
+
+</style>
+<script id="st-scorecard-layer">
+/* ============================================================
+   STUDIO TOMO 追加レイヤー「スコアカード画像の自動生成」
+   st-scorecard-layer v1.0
+   - 既存コード無改変の追加レイヤー方式（このブロックの純追加のみ）
+   - 結果画面を MutationObserver + ポーリングで検出し、
+     「スコアカードを作る」ボタンを結果パネル内へ append するだけ。
+     既存の結果表示・セーブ・ゲーム進行には一切干渉しない。
+   - カード画像は Canvas 1080x1350。キャラクター画像はページ内に
+     既にある既存素材（<img>）をそのまま参照し、縦横比不変で
+     contain 配置する。新規画像の埋め込みはしない。
+   - コピー: 「人事部長がゲーム作っちゃいました。」 / © STUDIO TOMO
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__ST_SCORECARD_LAYER__) return;
+  window.__ST_SCORECARD_LAYER__ = '1.0';
+
+  var COPY_LINE = '人事部長がゲーム作っちゃいました。';
+  var CREDIT = '© STUDIO TOMO';
+
+  var ST_CSS = `
+.st-scorecard-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 4px;padding:12px 22px;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.85);background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.38));-webkit-backdrop-filter:blur(10px) saturate(1.5);backdrop-filter:blur(10px) saturate(1.5);box-shadow:0 8px 22px rgba(31,68,95,.22),inset 0 1px 0 rgba(255,255,255,.9);color:#175471;font-weight:800;font-size:15px;letter-spacing:.02em;cursor:pointer;touch-action:manipulation;font-family:inherit}
+.st-scorecard-btn:hover,.st-scorecard-btn:focus-visible{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,244,214,.6));outline:2px solid rgba(243,164,78,.75);outline-offset:2px}
+.st-scorecard-btn:active{transform:translateY(1px)}
+.st-scorecard-wrap{display:flex;justify-content:center;width:100%}
+#st-scorecard-modal{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(16,38,54,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#st-scorecard-modal[hidden]{display:none}
+.st-scorecard-card{background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,248,232,.88));border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:16px;max-width:min(92vw,430px);width:100%;max-height:94dvh;overflow:auto;text-align:center;color:#175471;font-family:inherit}
+.st-scorecard-card h3{margin:2px 0 10px;font-size:17px;font-weight:900}
+.st-scorecard-card img.st-scorecard-preview{display:block;width:auto;max-width:100%;max-height:56dvh;margin:0 auto;border-radius:14px;box-shadow:0 10px 26px rgba(31,68,95,.28)}
+.st-scorecard-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:14px}
+.st-scorecard-actions button{appearance:none;border-radius:999px;border:1px solid rgba(255,255,255,.85);padding:11px 18px;min-height:46px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;color:#175471;background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.5));box-shadow:0 6px 16px rgba(31,68,95,.18)}
+.st-scorecard-actions button.st-scorecard-primary{background:linear-gradient(135deg,#ffd94d,#ffb03a);color:#5b3400;border-color:#ffe9a8}
+.st-scorecard-note{font-size:12px;color:#4a7186;margin:10px 0 0;line-height:1.6}
+`;
+
+  function ensureStyle() {
+    if (document.getElementById('st-scorecard-style')) return;
+    var st = document.createElement('style');
+    st.id = 'st-scorecard-style';
+    st.textContent = ST_CSS;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  /* ---------- 共通ユーティリティ ---------- */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function txt(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+  function isVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.classList && (el.classList.contains('hidden') || el.classList.contains('hide'))) {
+      // hidden クラスがある要素は原則非表示（ゲーム側の画面切替に使う）
+      var cs0 = window.getComputedStyle(el);
+      if (cs0.display === 'none' || cs0.visibility === 'hidden') return false;
+      if (el.classList.contains('hidden')) return false;
+    }
+    var cs = window.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+    return el.getClientRects().length > 0;
+  }
+  function todayStr() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate());
+  }
+  function firstNumber(s) {
+    var m = String(s || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    return m ? m[0] : null;
+  }
+
+  /* ---------- タイトル別設定（検出プローブ） ----------
+     anchor(): 結果パネル要素を返す（表示中のみ）。無ければ null。
+     collect(anchor): {headline, scoreLabel, lines[]} を返す。
+     charImg(anchor): キャラクター画像の <img> を返す。
+     mount(anchor, btnWrap): ボタンの差し込み先（既定は anchor 末尾） */
+  var CONFIGS = [
+    {
+      id: 'school_lunch_cook2',
+      gameTitle: 'SCHOOL LUNCH COOK 2',
+      detect: function () { return !!document.getElementById('scoreDisplay'); },
+      anchor: function () {
+        var ov = document.getElementById('overlay');
+        var p = $('.newFinish', ov || document);
+        if (!p || !ov || ov.classList.contains('hidden')) return null;
+        return isVisible(p) ? p : null;
+      },
+      collect: function (anchor) {
+        var score = txt(document.getElementById('scoreDisplay'));
+        var time = txt(document.getElementById('timeDisplay'));
+        var head = txt($('h1,h2,header', anchor)) || '給食ができたよ！';
+        var lines = [];
+        if (score) lines.push('スコア ' + Number(firstNumber(score) || 0).toLocaleString() + ' 点');
+        if (time) lines.push('タイム ' + time);
+        var rank = txt($('.finishRank,.rankBadge', anchor));
+        if (rank) lines.push('ランク ' + rank);
+        return { headline: head, scoreLabel: lines[0] || '', lines: lines.slice(1) };
+      },
+      charImg: function (anchor) {
+        return $('img', anchor) || document.getElementById('slcModeHeroOne');
+      }
+    },
+    {
+      id: 'fq_quiz',
+      gameTitle: 'FQ 給食クイズ',
+      detect: function () { return !!document.getElementById('resultScreen'); },
+      anchor: function () {
+        var vs = document.getElementById('versusResultScreen');
+        if (vs && !vs.classList.contains('hidden') && isVisible(vs)) return vs;
+        var rs = document.getElementById('resultScreen');
+        if (rs && !rs.classList.contains('hidden') && isVisible(rs)) return rs;
+        return null;
+      },
+      mount: function (anchor) { return $('.vs-panel,.panel', anchor) || anchor; },
+      collect: function (anchor) {
+        if (anchor.id === 'versusResultScreen') {
+          var w = txt(document.getElementById('vsWinner'));
+          var s1 = txt(document.getElementById('vsResScore1'));
+          var s2 = txt(document.getElementById('vsResScore2'));
+          var n1 = txt(document.getElementById('vsResName1')) || '1P';
+          var n2 = txt(document.getElementById('vsResName2')) || '2P';
+          return {
+            headline: w || 'たいせん結果',
+            scoreLabel: n1 + ' ' + s1 + '点 ／ ' + n2 + ' ' + s2 + '点',
+            lines: ['たいせんモード結果']
+          };
+        }
+        var score = txt(document.getElementById('resultScore'));
+        var head = txt(document.getElementById('resultHeadline')) || 'チャレンジおつかれさま！';
+        var lines = [];
+        var msg = txt(document.getElementById('resultMessage'));
+        if (msg) lines.push(msg.slice(0, 40));
+        return { headline: head, scoreLabel: score ? 'スコア ' + score : '', lines: lines };
+      },
+      charImg: function (anchor) {
+        return document.getElementById('resultMascot') || $('img', anchor);
+      }
+    },
+    {
+      id: 'fupyon_recipe',
+      gameTitle: 'ふーぴょんレシピ',
+      detect: function () { return !!document.getElementById('overlay-root'); },
+      anchor: function () {
+        var v = $('#overlay-root .dialog .victory-screen');
+        if (!v) return null;
+        var dlg = $('#overlay-root .dialog');
+        return isVisible(dlg) ? dlg : null;
+      },
+      mount: function (anchor) { return $('.victory-screen', anchor) || anchor; },
+      collect: function (anchor) {
+        var head = txt($('.victory-banner h2', anchor)) || 'ステージクリア！';
+        var p = txt($('.victory-details p', anchor));
+        var m = p.match(/スコア\s*([\d,]+)\s*点/);
+        var lines = [];
+        var stars = txt($('.victory-stars', anchor));
+        if (stars) lines.push(stars);
+        var dish = txt($('.victory-banner span', anchor));
+        if (dish) lines.push(dish);
+        var mv = p.match(/のこり\s*(\d+)\s*手/);
+        if (mv) lines.push('のこり ' + mv[1] + ' 手');
+        return { headline: head, scoreLabel: m ? 'スコア ' + m[1] + ' 点' : (p || ''), lines: lines };
+      },
+      charImg: function (anchor) {
+        return document.getElementById('victory-big-card') || $('img', anchor);
+      }
+    },
+    {
+      id: 'kyushoku_museum',
+      gameTitle: 'ふーぴょんの給食ミュージアム',
+      detect: function () { return !!document.getElementById('modal'); },
+      anchor: function () {
+        var ov = document.getElementById('overlay');
+        var m = document.getElementById('modal');
+        if (!ov || !m || !ov.classList.contains('open')) return null;
+        if (!m.classList.contains('result-modal') && !$('.result-view', m)) return null;
+        return isVisible(m) ? m : null;
+      },
+      collect: function (anchor) {
+        var head = '';
+        var draw = txt($('.result-draw', anchor));
+        var art = $('.result-artwork', anchor);
+        if (draw) head = draw;
+        else if (art && art.alt) head = art.alt.split('・')[0];
+        if (!head) head = '対戦結果';
+        var nums = $$('.result-numbers strong', anchor).map(txt);
+        var lines = [];
+        var metricSpans = $$('.result-metrics span', anchor).map(txt).filter(Boolean);
+        var metrics = metricSpans.length ? metricSpans.join(' ／ ') : txt($('.result-metrics', anchor));
+        if (metrics) lines.push(metrics.slice(0, 46));
+        var scoreLabel = '';
+        if (nums.length >= 2) scoreLabel = 'あなた ' + nums[0] + ' 組 ／ あいて ' + nums[1] + ' 組';
+        else {
+          var pp = txt(document.getElementById('playerPairs'));
+          var cp = txt(document.getElementById('cpuPairs'));
+          if (pp || cp) scoreLabel = 'あなた ' + (pp || '0') + ' 組 ／ あいて ' + (cp || '0') + ' 組';
+        }
+        return { headline: head, scoreLabel: scoreLabel, lines: lines };
+      },
+      charImg: function (anchor) {
+        return $('.result-artwork', anchor) || $('.game-mascot') || document.getElementById('titleArtwork');
+      }
+    },
+    {
+      id: 'fupyon_adventure_dx',
+      gameTitle: 'FU-PYON ADVENTURE DX',
+      detect: function () { return !!document.getElementById('hudScore'); },
+      anchor: function () {
+        var ov = document.getElementById('overlay');
+        if (!ov || ov.classList.contains('hidden')) return null;
+        var p = $('.panel', ov);
+        if (!p || !isVisible(p)) return null;
+        var t = txt(p);
+        if (!/(STAGE CLEAR|MISSION COMPLETE|GAME OVER|ワールドクリア|給食の未来を守ったよ|おつかれさま)/.test(t)) return null;
+        return p;
+      },
+      collect: function (anchor) {
+        var head = txt($('h2', anchor)) || txt($('.eyebrow', anchor)) || 'ステージクリア！';
+        var stats = $$('.stat', anchor);
+        var scoreLabel = '';
+        var lines = [];
+        stats.forEach(function (st) {
+          var lab = txt($('small', st));
+          var val = txt(st).replace(lab, '').trim();
+          if (/スコア/.test(lab)) scoreLabel = 'スコア ' + val;
+          else if (lab && val) lines.push(lab + ' ' + val);
+        });
+        if (!scoreLabel) {
+          var hs = txt(document.getElementById('hudScore'));
+          var n = firstNumber(hs);
+          if (n !== null) scoreLabel = 'スコア ' + Number(n).toLocaleString();
+        }
+        var time = txt(document.getElementById('hudTime'));
+        if (time) lines.push('タイム ' + time.replace(/^TIME\s*/i, ''));
+        return { headline: head, scoreLabel: scoreLabel, lines: lines.slice(0, 3) };
+      },
+      charImg: function (anchor) {
+        return $('img', anchor) || $('.titleMobileHero') || null;
+      }
+    }
+  ];
+
+  var config = null;
+  for (var i = 0; i < CONFIGS.length; i++) {
+    try { if (CONFIGS[i].detect()) { config = CONFIGS[i]; break; } } catch (e) {}
+  }
+  if (!config) return; // 対象タイトルでなければ何もしない
+
+  /* ---------- キャラクター画像の解決（既存素材のみ） ---------- */
+  function usable(img) {
+    if (!img) return false;
+    var src = img.currentSrc || img.src || '';
+    if (!src) return false;
+    // blob: URL は短いが実素材。data: の 1x1 プレースホルダ等は長さで除外する
+    if (src.indexOf('blob:') !== 0 && src.length < 80) return false;
+    if (/AQABAAAAACw/.test(src)) return false;
+    if ((img.naturalWidth || 0) >= 40 && (img.naturalHeight || 0) >= 40) return true;
+    // まだ読み込み途中の既存素材は、生成時に新規 Image で読み直すので候補に残す
+    return img.complete === false && src.indexOf('data:image') === 0;
+  }
+  function findCharImage(anchor) {
+    var cands = [];
+    try { var c = config.charImg(anchor); if (c) cands.push(c); } catch (e) {}
+    $$('img', anchor).forEach(function (im) { cands.push(im); });
+    $$('img').forEach(function (im) {
+      var alt = im.alt || '';
+      if (/ふーぴょん|FU-PYON|Fu-pyon|fupyon/i.test(alt)) cands.push(im);
+    });
+    $$('img').forEach(function (im) { cands.push(im); });
+    for (var k = 0; k < cands.length; k++) if (usable(cands[k])) return cands[k];
+    return null;
+  }
+  function loadImage(imgEl) {
+    return new Promise(function (resolve) {
+      if (!imgEl) return resolve(null);
+      var src = imgEl.currentSrc || imgEl.src;
+      var im = new Image();
+      var done = false;
+      var to = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 6000);
+      im.onload = function () { if (!done) { done = true; clearTimeout(to); resolve(im); } };
+      im.onerror = function () { if (!done) { done = true; clearTimeout(to); resolve(null); } };
+      im.src = src;
+    });
+  }
+
+  /* ---------- テキスト描画ヘルパー ---------- */
+  function fitFont(ctx, text, maxW, base, min, weight, family) {
+    var size = base;
+    while (size > min) {
+      ctx.font = weight + ' ' + size + 'px ' + family;
+      if (ctx.measureText(text).width <= maxW) break;
+      size -= 4;
+    }
+    ctx.font = weight + ' ' + size + 'px ' + family;
+    return size;
+  }
+  function wrapLines(ctx, text, maxW, maxLines) {
+    var chars = String(text || '').split('');
+    var lines = [], cur = '';
+    for (var k = 0; k < chars.length; k++) {
+      if (ctx.measureText(cur + chars[k]).width > maxW && cur) { lines.push(cur); cur = chars[k]; if (lines.length >= maxLines) break; }
+      else cur += chars[k];
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    return lines;
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* ---------- カード生成 (1080 x 1350) ---------- */
+  var FONT = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif';
+  function buildCard(data, charImg) {
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#fff7e0');
+    g.addColorStop(0.55, '#ffedd6');
+    g.addColorStop(1, '#ffe3ec');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    // 装飾ドット
+    ctx.fillStyle = 'rgba(255,176,58,.20)';
+    [[90, 120, 46], [980, 180, 34], [140, 1180, 30], [950, 1120, 52], [860, 90, 22], [210, 250, 18]].forEach(function (c) {
+      ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 外枠
+    ctx.strokeStyle = '#ffb03a'; ctx.lineWidth = 10;
+    roundRect(ctx, 28, 28, W - 56, H - 56, 44); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+    roundRect(ctx, 46, 46, W - 92, H - 92, 34); ctx.stroke();
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+    // アイブロウ
+    ctx.fillStyle = '#c47b12';
+    ctx.font = '800 34px ' + FONT;
+    ctx.fillText('★ SCORE CARD ★', W / 2, 108);
+
+    // ゲームタイトル
+    ctx.fillStyle = '#175471';
+    fitFont(ctx, config.gameTitle, W - 180, 76, 34, '900', FONT);
+    ctx.fillText(config.gameTitle, W / 2, 178);
+
+    // 見出し（結果）
+    ctx.fillStyle = '#e2600f';
+    var hs = fitFont(ctx, data.headline || 'クリア！', W - 160, 64, 30, '900', FONT);
+    var headLines = wrapLines(ctx, data.headline || 'クリア！', W - 160, 2);
+    headLines.forEach(function (ln, idx) { ctx.fillText(ln, W / 2, 258 + idx * (hs + 10)); });
+
+    // キャラクター画像（contain・縦横比不変）
+    var boxX = 240, boxY = 360, boxW = 600, boxH = 430;
+    if (charImg && charImg.naturalWidth > 0) {
+      var scale = Math.min(boxW / charImg.naturalWidth, boxH / charImg.naturalHeight);
+      var dw = charImg.naturalWidth * scale, dh = charImg.naturalHeight * scale;
+      ctx.save();
+      ctx.shadowColor = 'rgba(120,70,20,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+      ctx.drawImage(charImg, boxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#ffb03a';
+      ctx.font = '900 150px ' + FONT;
+      ctx.fillText('🍞', W / 2, boxY + boxH / 2);
+    }
+
+    // スコア
+    var y = 856;
+    if (data.scoreLabel) {
+      ctx.fillStyle = '#175471';
+      fitFont(ctx, data.scoreLabel, W - 140, 84, 36, '900', FONT);
+      ctx.fillText(data.scoreLabel, W / 2, y);
+      y += 86;
+    }
+    ctx.fillStyle = '#4a7186';
+    (data.lines || []).slice(0, 3).forEach(function (ln) {
+      fitFont(ctx, ln, W - 160, 40, 24, '700', FONT);
+      ctx.fillText(ln, W / 2, y);
+      y += 54;
+    });
+
+    // 日付
+    ctx.fillStyle = '#8a6d4a';
+    ctx.font = '700 38px ' + FONT;
+    ctx.fillText(todayStr(), W / 2, 1128);
+
+    // コピー
+    ctx.fillStyle = '#175471';
+    fitFont(ctx, COPY_LINE, W - 140, 46, 26, '900', FONT);
+    ctx.fillText(COPY_LINE, W / 2, 1196);
+
+    // クレジット
+    ctx.fillStyle = '#8a6d4a';
+    ctx.font = '700 32px ' + FONT;
+    ctx.fillText(CREDIT, W / 2, 1262);
+
+    return cv;
+  }
+
+  /* ---------- プレビュー / ダウンロード / 共有 ---------- */
+  var modalEl = null, lastCanvas = null, lastUrl = null;
+  function ensureModal() {
+    if (modalEl) return modalEl;
+    modalEl = document.createElement('div');
+    modalEl.id = 'st-scorecard-modal';
+    modalEl.hidden = true;
+    modalEl.innerHTML =
+      '<div class="st-scorecard-card" role="dialog" aria-modal="true" aria-label="スコアカードのプレビュー">' +
+      '<h3>スコアカードができました！</h3>' +
+      '<img class="st-scorecard-preview" alt="生成したスコアカード画像">' +
+      '<div class="st-scorecard-actions">' +
+      '<button type="button" class="st-scorecard-primary" data-act="download">⬇ ダウンロード</button>' +
+      '<button type="button" data-act="share">共有する</button>' +
+      '<button type="button" data-act="close">とじる</button>' +
+      '</div>' +
+      '<p class="st-scorecard-note"></p>' +
+      '</div>';
+    document.body.appendChild(modalEl);
+    modalEl.addEventListener('click', function (e) {
+      if (e.target === modalEl) closeModal();
+      var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'close') closeModal();
+      else if (act === 'download') downloadCard();
+      else if (act === 'share') shareCard();
+    });
+    return modalEl;
+  }
+  function fileName() { return 'studiotomo_scorecard_' + config.id + '_' + todayStr().replace(/\//g, '-') + '.png'; }
+  function downloadCard() {
+    if (!lastCanvas) return;
+    lastCanvas.toBlob(function (blob) {
+      if (!blob) return;
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = fileName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }, 'image/png');
+  }
+  function shareCard() {
+    var note = $('.st-scorecard-note', modalEl);
+    if (!lastCanvas || !navigator.canShare || !navigator.share) {
+      if (note) note.textContent = 'この環境では共有に対応していないため、ダウンロードをご利用ください。';
+      return;
+    }
+    lastCanvas.toBlob(function (blob) {
+      if (!blob) return;
+      var file = new File([blob], fileName(), { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: config.gameTitle + ' スコアカード', text: COPY_LINE }).catch(function () {});
+      } else if (note) {
+        note.textContent = 'この環境では画像の共有に対応していないため、ダウンロードをご利用ください。';
+      }
+    }, 'image/png');
+  }
+  function closeModal() { if (modalEl) modalEl.hidden = true; }
+
+  function generate(anchor) {
+    var data;
+    try { data = config.collect(anchor) || {}; } catch (e) { data = {}; }
+    return loadImage(findCharImage(anchor)).then(function (img) {
+      var cv = buildCard(data, img);
+      lastCanvas = cv;
+      ensureModal();
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = cv.toDataURL('image/png');
+      $('.st-scorecard-preview', modalEl).src = lastUrl;
+      var note = $('.st-scorecard-note', modalEl);
+      var canShareFiles = false;
+      try {
+        canShareFiles = !!(navigator.canShare && navigator.share &&
+          navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })] }));
+      } catch (e) { canShareFiles = false; }
+      var shareBtn = $('button[data-act="share"]', modalEl);
+      if (shareBtn) shareBtn.style.display = canShareFiles ? '' : 'none';
+      if (note) note.textContent = canShareFiles ? 'ダウンロードか共有で保存できます。' : '「ダウンロード」でPNG画像を保存できます。';
+      modalEl.hidden = false;
+      window.__ST_SCORECARD_LAST__ = { title: config.id, data: data, hasChar: !!img, at: Date.now() };
+      return cv;
+    });
+  }
+
+  /* ---------- ボタン差し込み（検出ループ） ---------- */
+  var currentAnchor = null;
+  function mountButton() {
+    var anchor = null;
+    try { anchor = config.anchor(); } catch (e) { anchor = null; }
+    if (!anchor) { currentAnchor = null; return; }
+    if (anchor.querySelector('.st-scorecard-btn')) { currentAnchor = anchor; return; }
+    var host = anchor;
+    try { if (config.mount) host = config.mount(anchor) || anchor; } catch (e) {}
+    var wrap = document.createElement('div');
+    wrap.className = 'st-scorecard-wrap';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'st-scorecard-btn';
+    btn.textContent = '🖼 スコアカードを作る';
+    btn.setAttribute('aria-label', 'スコアカード画像を作る');
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      generate(anchor);
+    });
+    wrap.appendChild(btn);
+    host.appendChild(wrap);
+    currentAnchor = anchor;
+  }
+
+  function start() {
+    ensureStyle();
+    mountButton();
+    var pending = false;
+    var schedule = function () {
+      if (pending) return;
+      pending = true;
+      setTimeout(function () { pending = false; mountButton(); }, 250);
+    };
+    try {
+      var mo = new MutationObserver(schedule);
+      mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    } catch (e) {}
+    setInterval(mountButton, 900);
+  }
+
+  window.__ST_SCORECARD__ = {
+    version: '1.0',
+    configId: config.id,
+    gameTitle: config.gameTitle,
+    detectAnchor: function () { try { return config.anchor(); } catch (e) { return null; } },
+    generate: function () {
+      var a = null;
+      try { a = config.anchor(); } catch (e) {}
+      if (!a) return Promise.reject(new Error('result screen not detected'));
+      return generate(a);
+    },
+    getLastCanvas: function () { return lastCanvas; }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
+</script>
+
+<script id="st-medal-record-layer">
+/* ============================================================
+   STUDIO TOMO 共通メダル台帳「記録レイヤー」
+   st_medal_record.js  v1.0（ウォレット基盤を含む自己完結版）
+
+   使い方: 各ゲームの </body> 直前に <script src=".../st_medal_record.js"><\/script>
+           を1行追加するだけ。既存コードの改変は不要。
+   仕組み: 結果画面のDOM出現を MutationObserver + 定期ポーリングで監視し、
+           「結果画面が新たに表示された瞬間（立ち上がり）」にだけメダルを記録する。
+           表示中ずっと居続けても二重記録しない。閉じて再表示されれば再び記録する。
+           既存の結果フック・セーブ処理には一切干渉しない（読み取り専用）。
+
+   付与ルール（基本）: クリア／結果表示 1回 = メダル1枚
+     例外: ふーぴょんレシピは勝利画面内の ★ 数が読めればその数（最大3）。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- ウォレット基盤（st_medal_wallet.js と同一実装・自己完結） ---------- */
+  if (!(window.STMedal && window.STMedal.__walletV1)) {
+    (function () {
+      var KEY = 'st_medal_wallet_v1';
+      var HISTORY_MAX = 200;
+      function blank() {
+        return { v: 1, balance: 0, totalEarned: 0, totalSpent: 0, byGame: {}, redeemed: {}, history: [], createdAt: new Date().toISOString(), updatedAt: null };
+      }
+      function sanitize(d) {
+        var b = blank();
+        if (!d || typeof d !== 'object') return b;
+        if (typeof d.balance === 'number' && isFinite(d.balance) && d.balance >= 0) b.balance = Math.floor(d.balance);
+        if (typeof d.totalEarned === 'number' && isFinite(d.totalEarned) && d.totalEarned >= 0) b.totalEarned = Math.floor(d.totalEarned);
+        if (typeof d.totalSpent === 'number' && isFinite(d.totalSpent) && d.totalSpent >= 0) b.totalSpent = Math.floor(d.totalSpent);
+        if (d.byGame && typeof d.byGame === 'object') Object.keys(d.byGame).forEach(function (k) { var v = d.byGame[k]; if (typeof v === 'number' && isFinite(v) && v >= 0) b.byGame[k] = Math.floor(v); });
+        if (d.redeemed && typeof d.redeemed === 'object') b.redeemed = d.redeemed;
+        if (Array.isArray(d.history)) b.history = d.history.slice(-HISTORY_MAX);
+        if (typeof d.createdAt === 'string') b.createdAt = d.createdAt;
+        if (b.totalEarned < b.balance + b.totalSpent) b.totalEarned = b.balance + b.totalSpent;
+        return b;
+      }
+      function load() {
+        try {
+          var raw = window.localStorage.getItem(KEY);
+          if (!raw) return blank();
+          return sanitize(JSON.parse(raw));
+        } catch (e) { return blank(); }
+      }
+      function save(d) {
+        d.updatedAt = new Date().toISOString();
+        try { window.localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('st-medal-changed', { detail: { balance: d.balance, totalEarned: d.totalEarned } })); } catch (e) {}
+        return d;
+      }
+      function pushHistory(d, entry) {
+        entry.t = new Date().toISOString();
+        d.history.push(entry);
+        if (d.history.length > HISTORY_MAX) d.history = d.history.slice(-HISTORY_MAX);
+      }
+      window.STMedal = {
+        __walletV1: true, KEY: KEY,
+        award: function (gameId, n, reason) {
+          n = Math.floor(Number(n));
+          if (!isFinite(n) || n <= 0) return window.STMedal.balance();
+          var d = load();
+          d.balance += n; d.totalEarned += n;
+          var g = String(gameId || 'unknown');
+          d.byGame[g] = (d.byGame[g] || 0) + n;
+          pushHistory(d, { type: 'award', gameId: g, n: n, reason: String(reason || '') });
+          save(d);
+          return d.balance;
+        },
+        balance: function () { return load().balance; },
+        totalEarned: function () { return load().totalEarned; },
+        spend: function (n, itemId) {
+          n = Math.floor(Number(n)); itemId = String(itemId || '');
+          if (!isFinite(n) || n <= 0 || !itemId) return false;
+          var d = load();
+          if (d.redeemed[itemId]) return true;
+          if (d.balance < n) return false;
+          d.balance -= n; d.totalSpent += n;
+          d.redeemed[itemId] = { at: new Date().toISOString(), cost: n };
+          pushHistory(d, { type: 'spend', itemId: itemId, n: n });
+          save(d);
+          return true;
+        },
+        hasRedeemed: function (itemId) { return !!load().redeemed[String(itemId || '')]; },
+        data: function () { return load(); },
+        reset: function () { try { window.localStorage.removeItem(KEY); } catch (e) {} save(blank()); }
+      };
+    })();
+  }
+
+  if (window.STMedalRecord) return; // 二重読み込み防止
+  window.STMedalRecord = { version: '1.0' };
+
+  /* ---------- 可視判定（読み取り専用） ---------- */
+  function isVisible(el) {
+    if (!el || !(el instanceof Element)) return false;
+    if (el.classList && el.classList.contains('hidden')) return false;
+    if (el.hidden) return false;
+    var cs;
+    try { cs = window.getComputedStyle(el); } catch (e) { return false; }
+    if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    return el.getClientRects().length > 0;
+  }
+  function anyVisible(list) {
+    for (var i = 0; i < list.length; i++) if (isVisible(list[i])) return list[i];
+    return null;
+  }
+  function textOf(el) { return el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+
+  /* ---------- 付与トースト（他UIに干渉しない小さな通知） ---------- */
+  var toastTimer = null;
+  function toast(n) {
+    try {
+      var id = 'st-medal-toast';
+      var el = document.getElementById(id);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = id;
+        el.setAttribute('aria-live', 'polite');
+        el.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);z-index:2147482000;background:linear-gradient(135deg,#ffcf3f,#ff9d2e);color:#5a3400;font-family:"Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;font-weight:900;font-size:15px;padding:10px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(90,52,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;';
+        document.body.appendChild(el);
+      }
+      el.textContent = '🏅 共通メダル +' + n + '（残高 ' + window.STMedal.balance() + '枚）';
+      el.style.opacity = '1';
+      el.style.transform = 'translateX(-50%) translateY(0)';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(20px)'; }, 2600);
+    } catch (e) {}
+  }
+
+  function give(gameId, n, reason) {
+    var before = window.STMedal.balance();
+    window.STMedal.award(gameId, n, reason);
+    if (window.STMedal.balance() > before) toast(n);
+  }
+
+  /* ---------- タイトル別ディテクタ ----------
+     各 check() は「いま結果画面が出ているか」を返し、
+     count() は付与枚数、reason() は履歴用メモを返す。 */
+  var detectors = [
+    {
+      gameId: 'fq_quiz', label: '給食クイズ（通常）',
+      check: function () { return anyVisible([document.getElementById('resultScreen')]); },
+      count: function () { return 1; },
+      reason: function () { var s = document.getElementById('resultScore'); return 'クイズ結果 ' + (s ? textOf(s) : ''); }
+    },
+    {
+      gameId: 'fq_quiz', label: '給食クイズ（対戦）',
+      check: function () { return anyVisible([document.getElementById('versusResultScreen')]); },
+      count: function () { return 1; },
+      reason: function () { var w = document.getElementById('vsWinner'); return '対戦結果 ' + (w ? textOf(w).slice(0, 40) : ''); }
+    },
+    {
+      gameId: 'school_lunch_cook2', label: 'SCHOOL LUNCH COOK 2（完成）',
+      check: function () { return anyVisible(Array.prototype.slice.call(document.querySelectorAll('.newFinish'))); },
+      count: function () { return 1; },
+      reason: function () { return '給食完成（結果パネル表示）'; }
+    },
+    {
+      gameId: 'school_lunch_cook2', label: 'SCHOOL LUNCH COOK 2（体験版）',
+      check: function () { return anyVisible(Array.prototype.slice.call(document.querySelectorAll('.slcTutorialFinished'))); },
+      count: function () { return 1; },
+      reason: function () { return '体験版クリア'; }
+    },
+    {
+      gameId: 'fupyon_recipe', label: 'ふーぴょんレシピ（勝利）',
+      check: function () { return anyVisible(Array.prototype.slice.call(document.querySelectorAll('.victory-screen'))); },
+      count: function (el) {
+        // 勝利画面内に ★ があればその数（1〜3）を採用。読めなければ1。
+        var t = textOf(el);
+        var stars = (t.match(/★/g) || []).length;
+        if (stars >= 1 && stars <= 3) return stars;
+        return 1;
+      },
+      reason: function (el) { return 'おりょうり完成（勝利画面）'; }
+    },
+    {
+      gameId: 'kyushoku_museum', label: '給食ミュージアム（勝利）',
+      check: function () {
+        var ov = document.getElementById('overlay');
+        if (!ov || !ov.classList.contains('open')) return null;
+        var img = ov.querySelector('img.result-artwork');
+        if (img && /YOU WIN/i.test(img.getAttribute('alt') || '')) return img;
+        var view = ov.querySelector('.result-view');
+        if (view && /あなたの勝ち|の勝ち/.test(textOf(view))) return view;
+        return null;
+      },
+      count: function () { return 1; },
+      reason: function () { return '絵あわせバトル勝利'; }
+    },
+    {
+      gameId: 'fupyon_adventure_dx', label: 'FU-PYON ADVENTURE DX（クリア）',
+      check: function () {
+        var ov = document.getElementById('overlay');
+        if (!isVisible(ov)) return null;
+        var panels = ov.querySelectorAll('.panel');
+        for (var i = 0; i < panels.length; i++) {
+          var t = textOf(panels[i]);
+          if (/STAGE CLEAR|MISSION COMPLETE|ワールドクリア|給食の未来を守った/.test(t)) return panels[i];
+        }
+        return null;
+      },
+      count: function () { return 1; },
+      reason: function (el) { return /MISSION COMPLETE|給食の未来を守った/.test(textOf(el)) ? '全クリア' : 'ステージクリア'; }
+    }
+  ];
+
+  /* ---------- 立ち上がり検出（表示された瞬間だけ付与） ---------- */
+  var state = detectors.map(function () { return { visible: false }; });
+  var checking = false;
+  function checkAll() {
+    if (checking) return;
+    checking = true;
+    try {
+      detectors.forEach(function (d, i) {
+        var el = null;
+        try { el = d.check(); } catch (e) { el = null; }
+        var now = !!el;
+        if (now && !state[i].visible) {
+          var n = 1;
+          try { n = d.count(el) || 1; } catch (e) { n = 1; }
+          var r = d.label;
+          try { r = d.label + ' / ' + d.reason(el); } catch (e) {}
+          give(d.gameId, n, r);
+        }
+        state[i].visible = now;
+      });
+    } finally { checking = false; }
+  }
+  window.STMedalRecord.checkNow = checkAll;
+
+  var scheduled = false;
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () { scheduled = false; checkAll(); }, 120);
+  }
+
+  function start() {
+    checkAll();
+    try {
+      var mo = new MutationObserver(schedule);
+      mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+    } catch (e) {}
+    setInterval(checkAll, 700); // MutationObserverで拾えない変化の保険
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
+</script>
 </body></html>
