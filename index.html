@@ -3673,7 +3673,7 @@ input[type="submit"]:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.mut
 input[type="reset"]:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.muteb):active,
 a.btn:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.muteb):active,
 .btn:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.muteb):active{filter:brightness(1.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 1px 0 rgba(255,255,255,.4),0 2px 6px rgba(15,35,60,.18);}
-button,button[class][class],input[type="button"],input[type="submit"],input[type="reset"],a.btn,.btn:focus-visible{outline:3px solid rgba(37,99,235,.55);outline-offset:2px;}
+button:focus-visible,button[class][class]:focus-visible,input[type="button"]:focus-visible,input[type="submit"]:focus-visible,input[type="reset"]:focus-visible,a.btn:focus-visible,.btn:focus-visible{outline:3px solid rgba(37,99,235,.55);outline-offset:2px;}
 button:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.muteb):not(.hdrbtn):not(.slcDemoNavBtn),
 button[class][class]:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.muteb):not(.hdrbtn):not(.slcDemoNavBtn),
 input[type="button"]:not(.arrowPad):not(.actionbutton):not(.dashbutton):not(.muteb):not(.hdrbtn):not(.slcDemoNavBtn),
@@ -15849,4 +15849,93 @@ button,.btn,.muteb,.levelbtn,.qualityChoice,.startBtnBig,.finishButton,
 })();
 
 </script>
+
+<style id="studiotomo-button-fix-v1">
+/* Button readability fix v4: restore original colored gradients that the unify glass layer overrode (white text became unreadable). Selectors redefined by other design layers are excluded. */
+.btn{background-image:linear-gradient(#ffc271,#f08a39)!important;}
+.btn.secondary{background-image:linear-gradient(#f8fffa,#dbf1f4)!important;}
+.actionbutton{background-image:linear-gradient(#ffcb6e,#eb713c)!important;}
+.startBtnBig{background-image:linear-gradient(#ffd266,#f28d3a)!important;}
+.v94menu .hero-card{background-image:linear-gradient(145deg,#fbfdfef0,#e7f5f3f0)!important;}
+.dashbutton{background-image:linear-gradient(150deg,#59d3ed,#146fbe)!important;}
+.dashbutton.pressed{background-image:linear-gradient(155deg,#ffe177,#f2a13f)!important;}
+.loveStop{background-image:linear-gradient(#ff8cb4,#e44a86)!important;}
+.washBasin{background-image:linear-gradient(#f5fdff,#d6f5fd)!important;}
+.washBasin.now{background-image:linear-gradient(#d1fbff,#9ce5f5)!important;}
+.washBasin.done{background-image:linear-gradient(#c4fcdf,#60d6af)!important;}
+.actionMini .miniPrimary{background-image:linear-gradient(180deg,#ffb550,#f17c2b)!important;}
+.actionMini .miniPrimary.washGo{background-image:linear-gradient(180deg,#48c5ef,#1689c6)!important;}
+.gameMenu .menuNewStart{background-image:linear-gradient(150deg,#fff9e8,#ddf4f4)!important;}
+.gameMenu .menuStartButton{background-image:linear-gradient(#ffc960,#ef792c)!important;}
+.finishButton{background-image:linear-gradient(#ffba69,#ef8534)!important;}
+.setupTitle.panel{background-image:linear-gradient(155deg,#fffdfa,#edf9fc 68%,#fff4df)!important;}
+.setupTitle .setupCrewDetail{background-image:linear-gradient(#f0fbff,#fffaf2)!important;}
+.setupTitle .setupFooter .setupNext{background-image:linear-gradient(#ffcf80,#f59643)!important;}
+.setupTitle .setupFooter .setupStart{background-image:linear-gradient(#56cfa9,#248d90)!important;}
+.slcLanding{background-image:linear-gradient(135deg,#fffef6,#ecf8f2)!important;}
+.slcLanding .slcEnter{background-image:linear-gradient(#ffcf72,#f08a35)!important;}
+.slcWorkPopup{background-image:linear-gradient(135deg,#fffefa,#f2fcfd)!important;}
+.setupTitle.setupTitleRefresh.panel{background-image:linear-gradient(180deg,#fffefc 0%,#eefbff 58%,#fff5e8 100%)!important;}
+.setupTitle.setupTitleRefresh .setupStepBadge{background-image:linear-gradient(180deg,#fff5d6,#ffe0a0)!important;}
+.setupTitle.setupTitleRefresh .setupStep.current{background-image:linear-gradient(180deg,#fff6dd,#ffe7b7)!important;}
+.setupTitle.setupTitleRefresh .setupStep.passed{background-image:linear-gradient(180deg,#f0fff7,#daf6e6)!important;}
+.setupTitle.setupTitleRefresh .crewCarouselTrack .crewSlide{background-image:linear-gradient(180deg,#ffffff,#f6fbff)!important;}
+.setupTitle.setupTitleRefresh .crewSliderDetail{background-image:linear-gradient(180deg,#edfaff,#ffffff)!important;}
+.setupTitle.setupTitleRefresh .setupStagePoster{background-image:linear-gradient(180deg,#ffffff,#f8fbff)!important;}
+.setupTitle.setupTitleRefresh .setupDiff{background-image:linear-gradient(180deg,#ffffff,#f8fbff)!important;}
+.setupTitle.setupTitleRefresh .slcTutorialPick{background-image:linear-gradient(180deg,#f4ffff,#e9fffb)!important;}
+.setupTitle.setupTitleRefresh .setupCard.selected{background-image:linear-gradient(180deg,#fff7e2,#fff0c9)!important;}
+.setupTitle.setupTitleRefresh .setupStagePoster.selected{background-image:linear-gradient(180deg,#fff7e2,#fff0c9)!important;}
+.setupTitle.setupTitleRefresh .setupDiff.selected{background-image:linear-gradient(180deg,#fff7e2,#fff0c9)!important;}
+.setupTitle.setupTitleRefresh .crewSlide.selected{background-image:linear-gradient(180deg,#fff7e2,#fff0c9)!important;}
+#slcOpening{background-image:radial-gradient(ellipse at 70% 110%,#185a65 0,transparent 46%),radial-gradient(ellipse at 18% -35%,#235f69 0,transparent 50%),linear-gradient(140deg,#0c2638,#122f42 70%,#122d3a)!important;}
+#slcLandscapeLock{background-image:radial-gradient(circle at 20% 5%,#254f5e 0,transparent 48%),linear-gradient(145deg,#0c283b,#153b4a)!important;}
+.slcTutorialPick{background-image:linear-gradient(100deg,#fff0c7,#e9f9e9)!important;}
+#slcDemoOverlay .slcDemoPlayBtn{background-image:linear-gradient(#ffcc6b,#f28a3b)!important;}
+#slcHandIntroGo{background-image:linear-gradient(#85e4c1,#2e9e85)!important;}
+#slcHandwashIntroOverlay #slcHandIntroGo{background-image:linear-gradient(#80e5c4,#2aa187)!important;}
+.slcAutoLanding #slcTitleControllerGuide{background-image:linear-gradient(140deg,#092d60,#134c76 55%,#114e57)!important;}
+#overlay .setupTitle.setupTitleRefresh .setupStagePoster.selected{background-image:linear-gradient(180deg,#fff6dc,#fff9ee)!important;}
+#overlay .setupTitle.setupTitleRefresh .setupDiff.selected{background-image:linear-gradient(180deg,#fff6dc,#fff9ee)!important;}
+#overlay .setupTitle.setupTitleRefresh .slcTutorialPick.selected{background-image:linear-gradient(180deg,#fff6dc,#fff9ee)!important;}
+#overlay .setupTitle.setupTitleRefresh .crewSlide.selected{background-image:linear-gradient(180deg,#fff6dc,#fff9ee)!important;}
+#overlay .setupTitle.setupTitleRefresh .crewCarousel{background-image:linear-gradient(115deg,#ebfafc,#fff9ed 55%,#f0f9ff)!important;}
+.setupTitle.setupTitleRefresh .setupCrewGridCard{background-image:linear-gradient(180deg,#ffffff,#f6fbff)!important;}
+#slcV1445Credits .slc45Screen.intro .slc45BlackBand{background-image:linear-gradient(120deg,#222,#0b0606)!important;}
+#overlay .setupTitle.setupTitleRefresh .slcStageFourGrid>.slcStageChoice{background-image:linear-gradient(#fff,#f7fcff)!important;}
+#overlay .setupTitle.setupTitleRefresh .slcStageFourGrid>.slcStageChoice.selected{background-image:linear-gradient(#fff6dc,#fffaf0)!important;}
+#overlay .setupTitle.setupTitleRefresh .slcStageFourGrid>.slcStageLibrary{background-image:linear-gradient(155deg,#f0fffb,#ecf8fd)!important;}
+#overlay .setupTitle.setupTitleRefresh #slcStageContinueBtn:not(:disabled){background-image:linear-gradient(#ffedc1,#ffc76f)!important;}
+#overlay .setupTitle.setupTitleRefresh .setupCrewFourGrid>.setupCrewFullCard.selected{background-image:linear-gradient(#fff7e2,#ffffff)!important;}
+#overlay .learningQuiz .quizQuestion.slcQuizQuestionWithFox{background-image:linear-gradient(145deg,#f6fcff,#eaf7fb)!important;}
+#milestone .mstone.done{background-image:linear-gradient(180deg,rgba(236,255,245,.96),rgba(208,244,225,.88))!important;}
+#overlay .newPause.slcPauseModern.panel{background-image:linear-gradient(150deg,#f9fcfb 0%,#e8f5f7 58%,#fff5e6 100%)!important;}
+#overlay .slcPauseModern .pauseArtwork{background-image:linear-gradient(150deg,#fff9ebed,#eef9f6e8)!important;}
+#overlay .slcPauseModern #pauseMapBtn{background-image:linear-gradient(180deg,#ffffffed,#e9f7f8e8)!important;}
+#overlay .slcPauseModern #pauseMapBtn[aria-pressed="true"]{background-image:linear-gradient(180deg,#ffffffed,#e9f7f8e8)!important;}
+#overlay .slcPauseModern .pauseButtons #resumeBtn{background-image:linear-gradient(180deg,#50cbb3,#268fa1)!important;}
+.char-btn{background-image:linear-gradient(160deg,#fff,#fff1db)!important;}
+\n.char-btn{background-image:linear-gradient(152deg,#fff9e2,#ffead2 65%,#f1be8d)!important;}
+\n.char-btn::before{background-image:radial-gradient(circle at 49% 27%,#ffffffdf,transparent 46%),linear-gradient(140deg,var(--tint),#ffffff88)!important;}
+\n#attractionOverlay.gx-fullscreen .gx-play{background-image:radial-gradient(ellipse at 57% 43%,#3178a2aa 0%,transparent 38%),radial-gradient(ellipse at 58% 95%,#4d73a5 0%,transparent 46%),linear-gradient(143deg,#09183b 2%,#123c6b 47%,#061530 100%)!important;}
+\n#attractionOverlay.gx-fullscreen .gx-series .series-tab.chosen{background-image:linear-gradient(145deg,#fff5c9,#eec57b)!important;}
+\n#attractionOverlay.gx-fullscreen .gx-item:before{background-image:linear-gradient(#00172d,#102e4a)!important;}
+\n#attractionOverlay.gx-fullscreen .gx-machine .gx-knob span{background-image:linear-gradient(180deg,#fff,#e5eaf1)!important;}
+\n#attractionOverlay.gx-fullscreen .gx-machine .slcCoinSlotMark{background-image:linear-gradient(#fff8c6,#f8c958)!important;}
+#slcModePicker #slcModeTwo .slcModeCTA{background-image:linear-gradient(#ffbd62,#e58e32)!important;}
+.cta{background-image:linear-gradient(#ffcd68,#ee8f36)!important;}
+.cta.secondary{background-image:linear-gradient(#fff,#def5ec)!important;}
+#panel .slc2Num{background-image:linear-gradient(145deg,#22a9bd,#186a93)!important;}
+#panel .second .slc2Num{background-image:linear-gradient(145deg,#f28aaf,#dc5e93)!important;}
+#panel .slc2CharacterOption.selected{background-image:linear-gradient(#fff8e6,#ffebca)!important;}
+#panel .slc2RecipeCard.selected{background-image:linear-gradient(165deg,#fff8e5,#ffeecd 85%)!important;}
+.slc2on-btn.pink{background-image:linear-gradient(135deg,#ff8fb8,#e2548f)!important;}
+.slc2on-btn.blue{background-image:linear-gradient(135deg,#6fc3ff,#2f7fd0)!important;}
+.slc2on-btn.green{background-image:linear-gradient(135deg,#7ed491,#35a05a)!important;}
+.slc2on-btn.gray{background-image:linear-gradient(135deg,#b9c6cc,#8496a0)!important;}
+.slc4p-btn.pink{background-image:linear-gradient(135deg,#ff8fb8,#e2548f)!important;}
+.slc4p-btn.green{background-image:linear-gradient(135deg,#7ed491,#35a05a)!important;}
+.slc4p-btn.gray{background-image:linear-gradient(135deg,#b9c6cc,#8496a0)!important;}
+#overlay .slcAutoLanding #slcDeviceOpeningText{background-image:linear-gradient(145deg,rgba(252,255,255,.82),rgba(233,246,249,.72))!important;}
+</style>
 </body></html>
