@@ -12421,7 +12421,8 @@ for(const [name,source] of Object.entries(COOP_CARRY_ART)){if(typeof source==='s
 const stationById=Object.fromEntries(STATIONS.map(s=>[s.id,s]));
 const crew=[{id:'fupyon',name:'ふーぴょん',color:'#36b5d4',face:'fupyon_front'},{id:'shiroppu',name:'しろっぷ',color:'#ec91b9',face:'avatar_shiroppu'},{id:'fox',name:'キツネ',color:'#e99e3e',face:'avatar_fox'},{id:'piyo',name:'ぴよっちゅ',color:'#e6c845',face:'avatar_piyo'}];
 const rankNames=['見習いコック','一人前コック','達人コック'];
-const input={keys:new Set(),prevPad:[{},{}],assign:[null,null],autoSlots:[null,null],face:[0,0],list:[],capture:null};
+const input={keys:new Set(),prevPad:[{},{},{},{}],assign:[null,null,null,null],autoSlots:[null,null,null,null],face:[0,0,0,0],list:[],capture:null,kbMode:false};
+let slc2PlayerCount=2;const SLC2_SPAWNS=[{x:535,y:202},{x:596,y:202},{x:505,y:262},{x:610,y:262}];const SLC2_COLORS=['#53d4cb','#f9b765','#7ed957','#c39bf0'];
 let taskControlOwner=0,finishEpoch=0;
 let mode='menu',level=0,menuStage=0,menuCrew=['fupyon','shiroppu'],state=null,last=0,acc=0,uiLast=0,needsTaskRender=true,toastTimeout=0,fx=[],confetti=[],musicEnabled=false,audioCtx=null,gamepadPauseLock=false;
 const music=new Audio(ASSETS.bgm||'');music.loop=true;music.volume=.24;music.preload='none';
@@ -12443,8 +12444,9 @@ const COOP_STAGE_ART=(()=>{try{return parent.__SLC_COOP_STAGE_ART||[]}catch(_){r
 const slc2OfficialArt=id=>{const key={fupyon:'fupyon_front',shiroppu:'shiroppu_down_0',fox:'fox_down_0',piyo:'avatar_piyo'}[id];return ASSETS[key]||COOP_HERO_ART[id]||ASSETS[crewChoice(id).face];};
 function slc2IsReady(){
  const pads=getPads();
+ if(slc2PlayerCount>=4){if(input.kbMode===true)return true;const seen=new Set();for(let i=0;i<4;i++){const p=padFor(i,pads);if(p)seen.add(p.index);}return seen.size>=4;}
  const first=padFor(0,pads),second=padFor(1,pads);
- return !!(first&&second&&first.index!==second.index);
+ return !!(first&&second&&first.index!==second.index)||input.kbMode===true;
 }
 function slc2PadSummary(){
  const pads=getPads(),first=padFor(0,pads),second=padFor(1,pads);
@@ -12459,12 +12461,13 @@ function slc2UpdateReady(){
  const status=document.getElementById('slc2PadText');
  if(!status)return;
  const check=slc2PadSummary();
- const readyText=check.ready?'準備OK！ 1P・2Pのコントローラーを認識しました':
+ const readyAll=check.ready||input.kbMode===true;
+ const readyText=readyAll?(input.kbMode===true&&!check.ready?'⌨️ キーボード2人プレイ準備OK！':'準備OK！ 1P・2Pのコントローラーを認識しました'):
     `コントローラー2台が必要です（${check.count}/2台検出）・接続後にボタンを押してください`;
  if(status.textContent!==readyText)status.textContent=readyText;
- status.closest('.slc2PadStatus')?.classList.toggle('isReady',check.ready);
+ status.closest('.slc2PadStatus')?.classList.toggle('isReady',readyAll);
  const start=document.getElementById('startBtn');
- if(start){start.setAttribute('aria-disabled',String(!check.ready));start.classList.toggle('waitingPads',!check.ready);}
+ if(start){start.setAttribute('aria-disabled',String(!readyAll));start.classList.toggle('waitingPads',!readyAll);}
 }
 let slc2MenuPhase='pads',slc2SetupConfirmed=false;
 function slc2CrewHTML(i){
@@ -12546,17 +12549,14 @@ function updateMenuCrew(){if(mode==='menu'&&slc2MenuPhase==='crew')slc2ShowCrewM
 setInterval(()=>{if(mode==='menu')slc2UpdateReady();if(mode==='pads')updatePadPanelInfo();},800);
 
 function help(from=mode){const buttons=`<div class="menuActions"><button class="cta" id="helpBack">もどる</button></div>`;
- openPanel(`<div class="eyebrow">HOW TO PLAY</div><h1>ふたりで協力して給食づくり！</h1><div class="instructions"><div><b>コントローラー2台</b>🧭 動線は青＝1P、オレンジ＝2P。動線は案内のみで自動移動しないよ。<br>左スティック・十字キー：移動<br>作業ボタン：近くの設備で長押し<br>置くボタン（標準ではB）：持っているものをその場に置く。仲間が拾って運ぶと受け渡しボーナス！<br>L / R：てきぱき移動（体力を使う）<br>＋：休憩 / 再開<br>ボタン配置は「コントローラー設定」で割当変更できるよ。</div><div><b>🎮 コントローラー2台が必要</b>この2人用モードはPC用です。ゲームの移動・作業にはコントローラーを2台使用します。<br>キーボードだけではゲームを開始・操作できません。Esc：休憩画面を表示できます。</div><div><b>🧼 給食室の作業ルール</b>まず各自、手洗い機へ行って手洗い。設備の近くで作業ボタンを長押ししよう。食材を持ったら、目的地まで歩いて運ぼう。次のクラスの注文を予測しよう。加熱後は焦げる前に温度確認・盛り付け！皿洗いと配膳も忘れずに。</div><div><b>🍱 協力と安全</b>肉を扱う作業と野菜を扱う作業は交差汚染を防ぐため分けて進めよう。加熱後は中心温度の確認・記録。ゲームの短い演出は実際の作業時間や手順を再現したものではありません。</div></div><p class="warnText">※ PCのChrome・Edge向け。コントローラー2台を接続してください。Windowsやブラウザによってボタン配列は異なる場合があります。Joy-Con 2本が独立して認識されるかは実機未検証。オンライン機能はありません。</p>${buttons}`);
+ openPanel(`<div class="eyebrow">HOW TO PLAY</div><h1>ふたりで協力して給食づくり！</h1><div class="instructions"><div><b>コントローラー2台</b>🧭 動線は青＝1P、オレンジ＝2P。動線は案内のみで自動移動しないよ。<br>左スティック・十字キー：移動<br>作業ボタン：近くの設備で長押し<br>置くボタン（標準ではB）：持っているものをその場に置く。仲間が拾って運ぶと受け渡しボーナス！<br>L / R：てきぱき移動（体力を使う）<br>＋：休憩 / 再開<br>ボタン配置は「コントローラー設定」で割当変更できるよ。</div><div><b>🎮 コントローラー2台が必要</b>この2人用モードはPC用です。ゲームの移動・作業にはコントローラーを2台使用します。<br>キーボードだけではゲームを開始・操作できません。Esc：休憩画面を表示できます。</div><div><b>⌨️ キーボードでも2人プレイできます</b>「コントローラー設定」で「キーボードで2人プレイ」をONにすると、コントローラーがなくても始められます。<br>1P：矢印キーで移動／「.」作業（長押し）／「,」置く／右Shift てきぱき移動／「/」目標切替<br>2P：W・A・S・Dで移動／F 作業（長押し）／G 置く／左Shift てきぱき移動／R 目標切替<br>Esc：休憩画面を表示できます。コントローラーとの併用もできます。</div><div><b>🧼 給食室の作業ルール</b>まず各自、手洗い機へ行って手洗い。設備の近くで作業ボタンを長押ししよう。食材を持ったら、目的地まで歩いて運ぼう。次のクラスの注文を予測しよう。加熱後は焦げる前に温度確認・盛り付け！皿洗いと配膳も忘れずに。</div><div><b>🍱 協力と安全</b>肉を扱う作業と野菜を扱う作業は交差汚染を防ぐため分けて進めよう。加熱後は中心温度の確認・記録。ゲームの短い演出は実際の作業時間や手順を再現したものではありません。</div></div><p class="warnText">※ PCのChrome・Edge向け。コントローラー2台を接続してください。Windowsやブラウザによってボタン配列は異なる場合があります。Joy-Con 2本が独立して認識されるかは実機未検証。オンライン機能はありません。</p>${buttons}`);
  $('helpBack').onclick=()=>from==='menu'?(slc2MenuPhase==='crew'?slc2ShowCrewMenu():slc2ShowStageMenu()):from==='pause'?pausePanel():from==='play'?(hidePanel(),mode='play'):menu();}
 function getPads(){let pads=[];try{pads=[...(navigator.getGamepads?.()||[])].filter(p=>p&&p.connected!==false);}catch(_){}input.list=pads;return pads}
  function padFor(i,pads=getPads()){
-  const assigned=input.assign[i],other=input.assign[1-i];
+  const assigned=input.assign[i];
   if(assigned===-1)return null;
-  // Explicit assignments keep their exact browser index until changed by the player.
-  if(assigned!==null){if(other===assigned&&i===1)return null;return pads.find(p=>p.index===assigned)||null;}
-  // Automatic assignments are sticky: disconnecting 1P must NEVER promote 2P to 1P.
-  // A disconnected slot stays reserved; reconnecting to its original index restores it.
-  if(input.autoSlots[i]!==null){if(input.assign[1-i]===input.autoSlots[i])return null;return pads.find(p=>p.index===input.autoSlots[i])||null;}
+  if(assigned!==null){for(let j=0;j<i;j++){if(input.assign[j]===assigned)return null;}return pads.find(p=>p.index===assigned)||null;}
+  if(input.autoSlots[i]!==null){if(input.assign.some((v,j)=>j!==i&&v===input.autoSlots[i]))return null;return pads.find(p=>p.index===input.autoSlots[i])||null;}
   const occupied=new Set([
    ...input.assign.filter(n=>Number.isInteger(n)&&n>=0),
    ...input.autoSlots.filter(n=>Number.isInteger(n)&&n>=0)
@@ -12568,12 +12568,14 @@ function getPads(){let pads=[];try{pads=[...(navigator.getGamepads?.()||[])].fil
  }
 function padName(p){return p?(p.id||'Gamepad').replace(/\s*\(.*$/,'').slice(0,44):'未接続'}
 let slc2PadReturnContext='initial';
+function slc2SyncKbUI(){const b=$('padKbToggle');if(b)b.textContent=input.kbMode?'⌨️ キーボードで2人プレイ：ON':'⌨️ キーボードで2人プレイ：OFF';const info=$('padKbInfo');if(info)info.textContent=input.kbMode?'キーボード2人プレイON：1P＝矢印キー移動／「.」作業／「,」置く／右Shift てきぱき移動／「/」目標切替、2P＝WASD移動／F 作業／G 置く／左Shift てきぱき移動／R 目標切替。コントローラーとの併用もできます。':'';}
 function padsPanel(from=mode){slc2PadReturnContext=from;mode='pads';slc2MenuPhase=from==='initial'?'pads':slc2MenuPhase;const pads=getPads();let options=`<option value="auto">自動割当</option>`+pads.map(p=>`<option value="${p.index}">${p.index+1}: ${padName(p)}</option>`).join('');
- openPanel(`<div class="slc2PadsFlow"><div class="slc2PadsHeader">🎮 <strong>コントローラー設定</strong><span>1 / 4</span></div><h1>2台のコントローラーを接続</h1><div id="padInfo" class="pill">${pads.length} 台を検出しました</div><div class="connectionRows">${[0,1].map(i=>`<div><strong>${i+1}P の機器</strong><select data-padassign="${i}">${options}</select><p>現在の作業ボタン：<b id="faceNum${i}">${input.face[i]}</b></p><button class="hdrbtn" data-capture="${i}">次に押すボタンを作業にする</button><p id="padDetected${i}">接続：${padName(padFor(i,pads))}</p></div>`).join('')}</div><p class="slc2PadsTip">2台を接続し、1P・2Pをそれぞれ設定</p><div class="menuActions"><button class="cta secondary" id="padRefresh">認識を更新</button><button class="cta" id="padBack" type="button">設定完了 → ステージ</button></div></div>`);
+ openPanel(`<div class="slc2PadsFlow"><div class="slc2PadsHeader">🎮 <strong>コントローラー設定</strong><span>1 / 4</span></div><h1>2台のコントローラーを接続</h1><div id="padInfo" class="pill">${pads.length} 台を検出しました</div><div class="connectionRows">${[0,1].map(i=>`<div><strong>${i+1}P の機器</strong><select data-padassign="${i}">${options}</select><p>現在の作業ボタン：<b id="faceNum${i}">${input.face[i]}</b></p><button class="hdrbtn" data-capture="${i}">次に押すボタンを作業にする</button><p id="padDetected${i}">接続：${padName(padFor(i,pads))}</p></div>`).join('')}</div><p class="slc2PadsTip">2台を接続し、1P・2Pをそれぞれ設定</p><div class="menuActions"><button class="cta secondary" id="padKbToggle" type="button">⌨️ キーボードで2人プレイ：OFF</button></div><p id="padKbInfo" class="slc2PadsTip"></p><div class="menuActions"><button class="cta secondary" id="padRefresh">認識を更新</button><button class="cta" id="padBack" type="button">設定完了 → ステージ</button></div></div>`);
  document.querySelectorAll('[data-padassign]').forEach(sel=>{const i=+sel.dataset.padassign;sel.value=input.assign[i]===null?'auto':String(input.assign[i]);sel.onchange=e=>{input.assign[i]=e.target.value==='auto'?null:Number(e.target.value);input.autoSlots[i]=null;input.prevPad[i]={};updatePadPanelInfo()}});
  document.querySelectorAll('[data-capture]').forEach(btn=>btn.onclick=()=>{const i=+btn.dataset.capture;input.capture={i,until:performance.now()+15000};btn.textContent='ボタンを押してください…';btn.disabled=true;});
+ $('padKbToggle').onclick=()=>{input.kbMode=!input.kbMode;slc2SyncKbUI();updatePadPanelInfo();};slc2SyncKbUI();
  $('padRefresh').onclick=()=>padsPanel(from);$('padBack').onclick=()=>{input.capture=null;if(from==='pause'){mode='pause';pausePanel();return;}if(!slc2IsReady()){updatePadPanelInfo();return;}slc2SetupConfirmed=true;if(from==='menu'&&slc2MenuPhase==='crew')slc2ShowCrewMenu();else slc2ShowStageMenu();};updatePadPanelInfo();}
-function updatePadPanelInfo(){if(mode!=='pads')return;const pads=getPads();const next=$('padBack');if(next){const ready=slc2IsReady()||slc2PadReturnContext==='pause';next.disabled=!ready;next.setAttribute('aria-disabled',String(!ready));next.textContent=slc2PadReturnContext==='pause'?'休憩へ戻る':'設定完了 → ステージ';}$('padInfo').textContent=(Number.isInteger(input.assign[0])&&input.assign[0]>=0&&input.assign[0]===input.assign[1]?'⚠ 同じコントローラーを2人に割り当てています。2Pは入力しません。 / ':'')+pads.length+' 台を検出しました。設定済み作業ボタン：1P '+input.face[0]+' ／ 2P '+input.face[1];for(let i=0;i<2;i++){$(`padDetected${i}`).textContent=(padFor(i,pads)?'接続：'+padName(padFor(i,pads)):input.autoSlots[i]!==null||input.assign[i]!==null?'接続待ち：前の割当を保持中（再接続／割当変更）':'未接続：2台のゲームパッドが必要です');$(`faceNum${i}`).textContent=input.face[i];}}
+function updatePadPanelInfo(){if(mode!=='pads')return;const pads=getPads();const next=$('padBack');if(next){const ready=slc2IsReady()||slc2PadReturnContext==='pause';next.disabled=!ready;next.setAttribute('aria-disabled',String(!ready));next.textContent=slc2PadReturnContext==='pause'?'休憩へ戻る':'設定完了 → ステージ';}$('padInfo').textContent=(Number.isInteger(input.assign[0])&&input.assign[0]>=0&&input.assign[0]===input.assign[1]?'⚠ 同じコントローラーを2人に割り当てています。2Pは入力しません。 / ':'')+pads.length+' 台を検出しました。'+(input.kbMode?'⌨️ キーボード2人プレイON ／ ':'')+'設定済み作業ボタン：1P '+input.face[0]+' ／ 2P '+input.face[1];for(let i=0;i<2;i++){$(`padDetected${i}`).textContent=(padFor(i,pads)?'接続：'+padName(padFor(i,pads)):input.autoSlots[i]!==null||input.assign[i]!==null?'接続待ち：前の割当を保持中（再接続／割当変更）':(input.kbMode?'⌨️ キーボードで遊べます':'未接続：2台のゲームパッドが必要です'));$(`faceNum${i}`).textContent=input.face[i];}}
 function makeTasks(r){const tasks=[];const add=(id,title,st,sec,deps=[],type='work',to='',icon='✅',carry=null)=>tasks.push({id,title,st,to,sec,deps,type,icon,carry,done:false,carrier:null,at:'source'});
  const meatCarry=r.protein.includes('エビ')?{img:'shrimp_peeled',name:r.protein}:r.protein.includes('豚')?{img:'meat_diced',name:r.protein}:{img:'chicken',name:r.protein};
  const sauceCarry=r.name==='カレーライス'?{img:'bowl_roux_curry',name:r.sauce}:r.name==='エビクリームライス'?{img:'bowl_roux_white',name:r.sauce}:{img:'miso',name:r.sauce};
@@ -12604,7 +12606,7 @@ function taskReady(t){return !t.done&&!t.cooking&&t.deps.every(k=>state.tasks.fi
 function doneCount(){return state?.tasks.filter(t=>t.done).length||0}
 function available(){return state.tasks.filter(t=>taskReady(t)&&t.carrier===null)}
 function stageData(){return RECIPES[level]}
-function startGame(){if(!slc2SetupConfirmed||!slc2IsReady()){slc2UpdateReady();showToast('🎮 2台のゲームパッドを接続してください。キーボードのみでは遊べません。',3);return false;}finishEpoch++;taskControlOwner=0;document.body.classList.remove('taskSheetOpen');state={stage:level,elapsed:0,timeLeft:stageData().time,score:0,completed:false,recoveryUsed:false,combo:0,ordersServed:0,ordersTotal:3,orderStart:0,orderDeadline:stageData().time/3,lateOrders:0,burns:0,collisions:0,bestChain:0,dishwashCount:0,tasks:makeTasks(stageData()),players:menuCrew.map((id,i)=>({i,crew:id,x:i?596:535,y:202,dir:'down',walking:0,stamina:100,washed:false,carrying:null,action:null,taskFocus:null,apron:'cook',lastWash:0})),events:[],sinks:0,heating:false};mode='play';slcRouteCache[0]=slcRouteCache[1]=null;hidePanel();needsTaskRender=true;input.prevPad=[{},{}];gamepadPauseLock=false;fx=[];if(musicEnabled)music.play().catch(()=>{});else music.pause();announceNew();updateAll();}
+function startGame(){if(!slc2SetupConfirmed||!slc2IsReady()){slc2UpdateReady();showToast('🎮 2台のゲームパッドを接続してください。キーボードのみでは遊べません。',3);return false;}finishEpoch++;taskControlOwner=0;document.body.classList.remove('taskSheetOpen');state={stage:level,elapsed:0,timeLeft:stageData().time,score:0,completed:false,recoveryUsed:false,combo:0,ordersServed:0,ordersTotal:3,orderStart:0,orderDeadline:stageData().time/3,lateOrders:0,burns:0,collisions:0,bestChain:0,dishwashCount:0,tasks:makeTasks(stageData()),players:Array.from({length:slc2PlayerCount},(_,i)=>({i,crew:menuCrew[i]||crew[i%crew.length].id,x:SLC2_SPAWNS[i].x,y:SLC2_SPAWNS[i].y,dir:'down',walking:0,stamina:100,washed:false,carrying:null,action:null,taskFocus:null,apron:'cook',lastWash:0})),events:[],sinks:0,heating:false};mode='play';slcRouteCache.fill(null);hidePanel();needsTaskRender=true;input.prevPad=[{},{},{},{}];gamepadPauseLock=false;fx=[];if(musicEnabled)music.play().catch(()=>{});else music.pause();announceNew();updateAll();}
 function slc2RushTickets(){
  const board=$('slc2RushBoard');if(!board||!state)return;
  board.hidden=!(mode==='play'||mode==='pause');
@@ -12688,7 +12690,7 @@ function completeTask(t,p){if(t.done)return;t.done=true;for(const pl of state.pl
  if(t.handoff){state.score+=50;slc2RushSplash('🎁 受け渡し成功！ +50点');playTone(1180,.12);t.handoff=false;}
  state.combo++;state.bestChain=Math.max(state.bestChain||0,state.combo);state.score+=100+Math.min(150,state.combo*8)+Math.max(0,Math.floor(state.timeLeft/40));needsTaskRender=true;
  if(state.combo>0&&state.combo%5===0){state.score+=100;slc2RushSplash('⚡ '+state.combo+'連続作業！ チームコンボ +100点');playTone(1210,.17);}
- fx.push({x:stationById[t.to||t.st].approach.x,y:stationById[t.to||t.st].approach.y-36,ttl:1.05,color:p.i?'#f9b765':'#53d4cb'});
+ fx.push({x:stationById[t.to||t.st].approach.x,y:stationById[t.to||t.st].approach.y-36,ttl:1.05,color:SLC2_COLORS[p.i]||'#53d4cb'});
  playTone(840,.09);showToast(`${p.i+1}P ${t.icon} ${t.title} 完了！ ＋110点`,1.65);
  if(t.id==='heat')state.heating=true;
  if(t.id==='plate'){const h=state.tasks.find(x=>x.id==='heat');if(h)h.burnRemaining=0;slc2RushSplash('🍲 盛り付け成功！ あとは届けよう！');}
@@ -12720,12 +12722,12 @@ function finishPanel(timeout=false){if(!state)return;mode='clear';document.body.
  $('clearHome').onclick=menu;
 }
 function refreshTaskList(){if(mode!=='play'&&mode!=='pause')return;const list=$('taskScroll');const done=doneCount(),tasks=state.tasks;
- for(let i=0;i<2;i++){const b=$(`focusOwner${i}`);if(b){b.classList.toggle('active',taskControlOwner===i);b.setAttribute('aria-pressed',String(taskControlOwner===i))}}
+ for(let i=0;i<4;i++){const b=$(`focusOwner${i}`);if(b){b.classList.toggle('active',taskControlOwner===i);b.setAttribute('aria-pressed',String(taskControlOwner===i))}}
  list.innerHTML=tasks.map((t,i)=>{const ready=taskReady(t),busy=t.carrier!==null,cls=t.done?'done':busy?'busy':ready?'ready':'locked',status=t.done?'完了':busy?`${t.carrier+1}P運搬中`:t.at==='dropped'?'📍置いてある':ready?'作業OK':'準備待ち',marked=state.players.some(p=>p.taskFocus===t.id),focusedBy=state.players.filter(p=>p.taskFocus===t.id).map(p=>p.i+1);
  return `<button type="button" class="task ${cls} ${marked?'marked':''}" data-tid="${t.id}" aria-label="${t.title}：${status}"><span class="taskNum">${t.done?'✓':i+1}</span><span class="taskText"><strong>${t.icon} ${t.title}</strong><small>${t.type==='carry'?stationById[t.st].name+' → '+stationById[t.to].name:stationById[t.st].name}</small></span><span class="state">${status}${focusedBy.length?' ／ '+focusedBy.join('&')+'P':''}</span></button>`;}).join('');
  list.querySelectorAll('[data-tid]').forEach(b=>b.onclick=e=>setFocus(e.shiftKey?1:taskControlOwner,b.dataset.tid));$('taskProgress').firstElementChild.style.width=(done/tasks.length*100)+'%';needsTaskRender=false;}
 function updateAll(){if(!state)return;const done=doneCount();$('hudProgress').textContent=done+' / '+state.tasks.length;$('hudTime').textContent=fmtTime(state.timeLeft);$('hudScore').textContent=Math.round(state.score).toLocaleString('ja-JP');$('timeBox').classList.toggle('warn',state.timeLeft<60);$('stageLabel').textContent='🤝 配膳 '+state.ordersServed+'/'+state.ordersTotal+'組 ｜ 作業 '+done+'/'+state.tasks.length;$('recipeLabel').textContent=stageData().icon+' '+stageData().name;
- for(const p of state.players){const c=crewChoice(p.crew);$(`playerName${p.i}`).textContent=`${p.i+1}P ${c.name}`;$(`strip${p.i}`).style.setProperty('--clr',c.color);$(`stamina${p.i}`).style.width=p.stamina+'%';$(`stamina${p.i}`).style.background=p.stamina<=20?'linear-gradient(90deg,#f36c62,#ffb47a)':'linear-gradient(90deg,#4bc7a5,#b8ec8c)';$(`padStatus${p.i}`).textContent=padFor(p.i)?'🎮':'✕';$(`playerMsg${p.i}`).textContent=promptFor(p);}
+ for(const p of state.players){const c=crewChoice(p.crew);$(`playerName${p.i}`).textContent=`${p.i+1}P ${c.name}`;$(`strip${p.i}`).style.setProperty('--clr',c.color);$(`stamina${p.i}`).style.width=p.stamina+'%';$(`stamina${p.i}`).style.background=p.stamina<=20?'linear-gradient(90deg,#f36c62,#ffb47a)':'linear-gradient(90deg,#4bc7a5,#b8ec8c)';$(`padStatus${p.i}`).textContent=padFor(p.i)?'🎮':input.kbMode?'⌨️':'✕';$(`playerMsg${p.i}`).textContent=promptFor(p);}
  if(needsTaskRender)refreshTaskList();slc2RushTickets();}
 const RADIUS=11;
 
@@ -12852,8 +12854,8 @@ function slcDrawRoutes(){
   }
   if(!info.path.length)continue;
   ctx.save();ctx.lineWidth=7;ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.strokeStyle=p.i?'rgba(255,168,57,.69)':'rgba(40,173,219,.70)';
-  ctx.shadowColor=p.i?'rgba(255,197,96,.5)':'rgba(60,220,255,.5)';ctx.shadowBlur=7;
+  ctx.strokeStyle=['rgba(40,173,219,.70)','rgba(255,168,57,.69)','rgba(94,190,60,.70)','rgba(160,110,220,.70)'][p.i]||'rgba(40,173,219,.70)';
+  ctx.shadowColor=['rgba(60,220,255,.5)','rgba(255,197,96,.5)','rgba(140,230,120,.5)','rgba(200,160,255,.5)'][p.i]||'rgba(60,220,255,.5)';ctx.shadowBlur=7;
   ctx.setLineDash([13,10]);ctx.beginPath();ctx.moveTo(p.x,p.y);
   for(const a of info.path)ctx.lineTo(a.x,a.y);
   ctx.stroke();ctx.setLineDash([]);
@@ -12861,7 +12863,7 @@ function slcDrawRoutes(){
   const e=info.path[info.path.length-1],prev=info.path.length>1?info.path[info.path.length-2]:p;
   const ang=Math.atan2(e.y-prev.y,e.x-prev.x);
   ctx.translate(e.x,e.y);ctx.rotate(ang);
-  ctx.fillStyle=p.i?'rgba(255,168,57,.75)':'rgba(40,173,219,.78)';
+  ctx.fillStyle=['rgba(40,173,219,.78)','rgba(255,168,57,.75)','rgba(94,190,60,.78)','rgba(160,110,220,.78)'][p.i]||'rgba(40,173,219,.78)';
   ctx.beginPath();ctx.moveTo(8,0);ctx.lineTo(-9,-7);ctx.lineTo(-9,7);ctx.closePath();ctx.fill();ctx.restore();
  }
 }
@@ -12873,10 +12875,17 @@ function movePlayer(p,dx,dy,dt,dash){const n=norm(dx,dy),moving=Math.hypot(n.x,n
  const nx=p.x+n.x*sp*dt,ny=p.y+n.y*sp*dt;
  const ox=p.x,oy=p.y;
  if(!blocked(nx,p.y))p.x=nx;if(!blocked(p.x,ny))p.y=ny;
- const teammate=state.players[1-p.i];if(teammate&&dist(p,teammate)<25){p.x=ox;p.y=oy;if(!state.collisionCooldown||state.elapsed>state.collisionCooldown){state.collisions++;state.collisionCooldown=state.elapsed+2.5;showToast('💫 おっと！ 仲間とぶつかった！',1.2);playTone(350,.09);}}
+ let mateBlock=false;
+ for(const teammate of state.players){if(teammate===p)continue;const before=Math.hypot(ox-teammate.x,oy-teammate.y),after=dist(p,teammate),ghost=state.elapsed<(p.ghostUntil||0)||state.elapsed<(teammate.ghostUntil||0);
+  if(after<25&&!ghost&&after<=before+0.001){mateBlock=true;break;}}
+ if(mateBlock){p.x=ox;p.y=oy;p.stuckTime=(p.stuckTime||0)+dt;
+  if(p.stuckTime>=0.8){p.ghostUntil=state.elapsed+0.7;p.stuckTime=0;showToast('💨 仲間とすれ違った！',1.0);}
+  else if(!state.collisionCooldown||state.elapsed>state.collisionCooldown){state.collisions++;state.collisionCooldown=state.elapsed+2.5;showToast('💫 おっと！ 仲間とぶつかった！',1.2);playTone(350,.09);}}
+ else if(!state.players.some(q=>q!==p&&dist(p,q)<25))p.stuckTime=0;
  p.walking+=dt*(go?10:6);p.dir=Math.abs(n.x)>Math.abs(n.y)?n.x>0?'right':'left':n.y>0?'down':'up';p.stamina=clamp(p.stamina-(go?1.25:.022)*dt,0,100);
  if(p.action&& !nearby(p,p.action.target))cancelAction(p);}
-function keyPressed(p){return {x:0,y:0,act:false,dash:false};}
+const SLC2_KB=[{up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',act:'Period',actAlt:'Numpad0',drop:'Comma',dropAlt:'Numpad1',dash:'ShiftRight',focus:'Slash'},{up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',act:'KeyF',drop:'KeyG',dash:'ShiftLeft',focus:'KeyR'},{up:'KeyI',down:'KeyK',left:'KeyJ',right:'KeyL',act:'KeyU',drop:'KeyO',dash:'KeyH',focus:'Semicolon'},{up:'Numpad8',down:'Numpad2',left:'Numpad4',right:'Numpad6',act:'Numpad9',drop:'Numpad3',dash:'NumpadEnter',focus:'NumpadDecimal'}];
+function keyPressed(p){if(!input.kbMode)return {x:0,y:0,act:false,dash:false,drop:false,focus:false};const m=SLC2_KB[p.i]||SLC2_KB[0],k=input.keys;return {x:(k.has(m.right)?1:0)-(k.has(m.left)?1:0),y:(k.has(m.down)?1:0)-(k.has(m.up)?1:0),act:k.has(m.act)||(!!m.actAlt&&k.has(m.actAlt)),dash:k.has(m.dash),drop:k.has(m.drop)||(!!m.dropAlt&&k.has(m.dropAlt)),focus:k.has(m.focus)};}
 function padPressed(p,i){if(!p)return null;
  const button=k=>!!p.buttons?.[k]?.pressed || (p.buttons?.[k]?.value||0)>.55;
  const axis=j=>{const a=p.axes?.[j]||0;return Math.abs(a)>.28?a:0};
@@ -12893,8 +12902,8 @@ function padPressed(p,i){if(!p)return null;
  x+=Number(button(15))-Number(button(14));y+=Number(button(13))-Number(button(12));const n=norm(x,y);
  const face=input.face[i],dropKey=[face===0?1:0,2,10,11].find(k=>k!==face),focusKey=[3,2,10,11].find(k=>k!==face&&k!==dropKey);
  return {x:n.x,y:n.y,act:button(face),dash:[4,5,6,7].some(k=>k!==face&&button(k)),drop:button(dropKey),pause:face!==9&&button(9),focus:button(focusKey)};}
-function inputUpdate(dt){const pads=getPads();if(!pads.some(p=>p.buttons?.[9]?.pressed))gamepadPauseLock=false;for(let i=0;i<2;i++){const player=state.players[i],raw=padFor(i,pads),b=padPressed(raw,i)||{},kb=keyPressed(player),prev=input.prevPad[i];
- const act=kb.act||!!b.act,drop=!!b.drop,paused=!!b.pause,focus=!!b.focus;
+function inputUpdate(dt){const pads=getPads();if(!pads.some(p=>p.buttons?.[9]?.pressed))gamepadPauseLock=false;for(let i=0;i<state.players.length;i++){const player=state.players[i],raw=padFor(i,pads),b=padPressed(raw,i)||{},kb=keyPressed(player),prev=input.prevPad[i];
+ const act=kb.act||!!b.act,drop=!!b.drop||!!kb.drop,paused=!!b.pause,focus=!!b.focus||!!kb.focus;
  if(paused&&!gamepadPauseLock){gamepadPauseLock=true;if(mode==='play')pauseGame();else if(mode==='pause')resume();input.prevPad[i]={...prev,pause:true};return;}
  if(mode==='play'){
   if(focus&&!prev.focus)cycleFocus(i);
@@ -12973,15 +12982,15 @@ function drawScene(){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.widt
  }
  if(confetti.length){for(const c of confetti){if(c.ttl<=0)continue;ctx.save();ctx.fillStyle=c.c;ctx.translate(c.x,c.y);ctx.rotate(c.y*.02);ctx.fillRect(-4,-8,8,16);ctx.restore()}}
 }
-function drawActor(p){const c=crewChoice(p.crew);const alpha=p.action?Math.min(1,p.action.progress/p.action.sec):0;
+function drawActor(p){const c=crewChoice(p.crew);const ghosting=!!(state&&state.elapsed<(p.ghostUntil||0));if(ghosting)ctx.globalAlpha=.55;const alpha=p.action?Math.min(1,p.action.progress/p.action.sec):0;
  const carriedTask=p.carrying?state.tasks.find(t=>t.id===p.carrying):null;
- ctx.save();ctx.shadowColor='#153e5355';ctx.shadowBlur=6;ctx.fillStyle=p.i?'#ffc47f':'#6fdddf';ctx.beginPath();ctx.ellipse(p.x,p.y+10,29,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.save();ctx.shadowColor='#153e5355';ctx.shadowBlur=6;ctx.fillStyle=['#6fdddf','#ffc47f','#b5e48c','#d9b8ff'][p.i]||'#6fdddf';ctx.beginPath();ctx.ellipse(p.x,p.y+10,29,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const behindDrawn=drawCarryTaskArt(p,carriedTask,true);
  const frame=imageForActor(p);if(!drawImageFit(frame,p.x-50,p.y-106,100,116))drawImageFit(c.face,p.x-49,p.y-104,98,114);
  const frontDrawn=drawCarryTaskArt(p,carriedTask,false);
  if(carriedTask&&!behindDrawn&&!frontDrawn)drawCarryFallbackBubble(p,carriedTask);
- if(p.action){ctx.save();ctx.fillStyle='#fffbec';ctx.beginPath();ctx.roundRect(p.x-34,p.y-107,68,13,6);ctx.fill();ctx.fillStyle=p.i?'#ffa65c':'#4ec9bc';ctx.beginPath();ctx.roundRect(p.x-32,p.y-105,64*alpha,9,4);ctx.fill();ctx.restore()}
- ctx.save();ctx.fillStyle=p.i?'#e98a39':'#2399bd';ctx.beginPath();ctx.arc(p.x-35,p.y-67,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff';ctx.font='1000 16px system-ui';ctx.textAlign='center';ctx.fillText(String(p.i+1),p.x-35,p.y-61);ctx.restore();}
+ if(p.action){ctx.save();ctx.fillStyle='#fffbec';ctx.beginPath();ctx.roundRect(p.x-34,p.y-107,68,13,6);ctx.fill();ctx.fillStyle=['#4ec9bc','#ffa65c','#7ed957','#b78ae0'][p.i]||'#4ec9bc';ctx.beginPath();ctx.roundRect(p.x-32,p.y-105,64*alpha,9,4);ctx.fill();ctx.restore()}
+ ctx.save();ctx.fillStyle=['#2399bd','#e98a39','#4da32e','#8b5fc0'][p.i]||'#2399bd';ctx.beginPath();ctx.arc(p.x-35,p.y-67,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff';ctx.font='1000 16px system-ui';ctx.textAlign='center';ctx.fillText(String(p.i+1),p.x-35,p.y-61);ctx.restore();if(ghosting)ctx.globalAlpha=1;}
 function resize(){const desired=Math.min(2.4,Math.max(1,window.devicePixelRatio||1));const w=Math.round(W*desired),h=Math.round(H*desired);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}
 function tick(t){try{const dt=clamp((t-last)/1000||0,0,.05);last=t;if(mode==='play'&&state&&!slc2IsReady()){mode='pause';state.players.forEach(cancelAction);pausePanel();showToast('🎮 コントローラーが切断されました。2台の接続が必要です。',3);}if(mode==='play'&&state){state.elapsed+=dt;state.timeLeft=Math.max(0,state.timeLeft-dt);inputUpdate(dt);if(mode==='play')slc2CheckCooking(dt);
  if(state.timeLeft<=0&&!state.completed)finishPanel(true);
@@ -12995,7 +13004,8 @@ function scanCapture(){if(!input.capture)return;const cap=input.capture,pads=get
  for(const p of pads){for(let k=0;k<p.buttons.length;k++)if(p.buttons[k]?.pressed){if(k===9||(k>=12&&k<=15)){showToast('＋ボタン・十字キーは作業に設定できません。別のボタンを押してね',2);continue;}input.face[cap.i]=k;input.assign[cap.i]=p.index;input.autoSlots[cap.i]=null;input.capture=null;padsPanel(mode==='pads'&&state?'pause':'menu');return;}}
 }
 function keydown(e){const key=e.code;
- if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(key))e.preventDefault();
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyR','Comma','Period','Slash','KeyI','KeyJ','KeyK','KeyL','KeyU','KeyO','KeyH','Semicolon','Numpad8','Numpad4','Numpad2','Numpad6','Numpad9','Numpad3','NumpadEnter','NumpadDecimal'].includes(key))e.preventDefault();
+ input.keys.add(key);
  if(e.repeat)return;
  if(key==='Escape'||key==='KeyP'){if(mode==='play')pauseGame();else if(mode==='pause')resume();}
 }
@@ -13006,9 +13016,9 @@ window.addEventListener('resize',resize,{passive:true});
 window.addEventListener('gamepadconnected',e=>{if(mode==='pads')updatePadPanelInfo();else if(mode==='play')showToast('コントローラーを検出しました。担当が違う場合は設定から割り当ててね',2);try{window.parent.postMessage({type:'SLC_TWO_PAD_CONNECTED',id:e.gamepad?.id||''},'*')}catch(_){}});
 window.addEventListener('gamepaddisconnected',e=>{
    const id=e.gamepad?.index;
-   for(let i=0;i<2;i++){
+   for(let i=0;i<4;i++){
      if(input.assign[i]===id||(input.assign[i]===null&&input.autoSlots[i]===id)){
-       input.prevPad[i]={};if(state)cancelAction(state.players[i]);
+       input.prevPad[i]={};if(state&&state.players[i])cancelAction(state.players[i]);
      }
    }
    // Only clear the pause lock when no remaining controller is holding '+'; no auto reassign.
@@ -13020,7 +13030,7 @@ $('btnRoutes').onclick=()=>{slcRouteShown=!slcRouteShown;$('btnRoutes').textCont
 $('btnTasks').onclick=()=>{if(mode==='play')document.body.classList.toggle('taskSheetOpen');};
 $('closeTasks').onclick=()=>document.body.classList.remove('taskSheetOpen');
 for(let i=0;i<2;i++)$(`focusOwner${i}`).onclick=()=>{taskControlOwner=i;needsTaskRender=true;refreshTaskList()};
-window.__SLC2_QA={getState:()=>state?JSON.parse(JSON.stringify(state)):null,getMode:()=>mode,getTaskSummary:()=>state?.tasks.map(t=>({id:t.id,done:t.done,ready:taskReady(t),carrier:t.carrier})),start:(n=0)=>{level=n;startGame()},teleport:(i,x,y)=>{state.players[i].x=x;state.players[i].y=y},finishTask:(id)=>{const a=state.tasks.find(t=>t.id===id);if(a)completeTask(a,state.players[0])},block:blocked,at:(id)=>stationById[id].approach,getPads:()=>getPads().map(p=>({index:p.index,id:p.id})),setPadButton:(i,k)=>input.face[i]=k};
+window.__SLC2_QA={getState:()=>state?JSON.parse(JSON.stringify(state)):null,getMode:()=>mode,getTaskSummary:()=>state?.tasks.map(t=>({id:t.id,done:t.done,ready:taskReady(t),carrier:t.carrier})),start:(n=0)=>{level=n;startGame()},teleport:(i,x,y)=>{state.players[i].x=x;state.players[i].y=y},finishTask:(id)=>{const a=state.tasks.find(t=>t.id===id);if(a)completeTask(a,state.players[0])},block:blocked,at:(id)=>stationById[id].approach,getPads:()=>getPads().map(p=>({index:p.index,id:p.id})),setPadButton:(i,k)=>input.face[i]=k,setKb:(v)=>{input.kbMode=!!v;return input.kbMode},kbMode:()=>input.kbMode,keys:()=>[...input.keys]};
 menu();resize();requestAnimationFrame(tick);
 
 <\/script><script>document.getElementById("slc2ReturnToSelect").addEventListener("click",()=>parent.postMessage({type:"SLC_MODE_PICKER_BACK"},"*"));<\/script>
@@ -13050,6 +13060,499 @@ body:not(.slcModeOneSelected):not(.slcModeTwoSelected) #slcCombinedModeReturn{di
 
 
 <!-- STUDIOTOMO V16.30: updated caching and version detection; original game logic preserved. -->
+<style id="slc2-online-style">
+#slc2on-entry{position:fixed;right:14px;bottom:14px;z-index:99990;border:1.5px solid rgba(168,215,214,.9);border-radius:999px;background:linear-gradient(140deg,rgba(255,255,252,.94),rgba(218,249,244,.88));box-shadow:0 4px 14px rgba(13,71,86,.25);color:#17566c;font-weight:900;font-size:15px;padding:11px 18px;cursor:pointer;font-family:inherit}
+#slc2on-entry:hover{background:linear-gradient(145deg,rgba(255,255,253,.98),rgba(198,242,232,.95))}
+#slc2on-root{position:fixed;inset:0;z-index:99991;display:none;align-items:center;justify-content:center;background:rgba(10,40,50,.45);padding:16px;box-sizing:border-box}
+#slc2on-root.open{display:flex}
+.slc2on-card{background:linear-gradient(160deg,rgba(255,255,253,.97),rgba(230,250,246,.95));border:1.5px solid rgba(168,215,214,.9);border-radius:20px;box-shadow:0 10px 34px rgba(13,71,86,.35);color:#17566c;max-width:520px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;padding:22px 20px;box-sizing:border-box;text-align:center;font-family:inherit}
+.slc2on-card h2{margin:4px 0 10px;font-size:1.35rem;color:#0f4c63}
+.slc2on-card p{margin:8px 0;line-height:1.65;font-size:.95rem}
+.slc2on-code{font-size:2rem;font-weight:900;letter-spacing:.35em;background:#fff;border:2px dashed #53b7ab;border-radius:14px;padding:10px 6px 10px 16px;margin:12px auto;color:#0f4c63;max-width:340px}
+.slc2on-btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.slc2on-btn{border:none;border-radius:999px;padding:12px 20px;font-size:1rem;font-weight:900;cursor:pointer;color:#fff;font-family:inherit;box-shadow:0 3px 10px rgba(13,71,86,.25)}
+.slc2on-btn.pink{background:linear-gradient(135deg,#ff8fb8,#e2548f)}
+.slc2on-btn.blue{background:linear-gradient(135deg,#6fc3ff,#2f7fd0)}
+.slc2on-btn.green{background:linear-gradient(135deg,#7ed491,#35a05a)}
+.slc2on-btn.gray{background:linear-gradient(135deg,#b9c6cc,#8496a0)}
+.slc2on-input{font-size:1.4rem;font-weight:900;letter-spacing:.3em;text-transform:uppercase;text-align:center;border:2px solid #53b7ab;border-radius:12px;padding:10px 6px;width:240px;max-width:80%;color:#0f4c63;font-family:inherit}
+.slc2on-status{color:#2c7a5b;font-weight:800;min-height:1.4em}
+.slc2on-err{color:#c0392b;font-weight:800;min-height:1.4em}
+.slc2on-note{font-size:.82rem;color:#5b7d89}
+</style>
+<script id="slc2-online">
+'use strict';
+/* =====================================================================
+   SCHOOL LUNCH COOK 2 オンライン協力プレイ（追加レイヤー）
+   - 既存の1P／ローカル2P（パッド・キーボード）には一切干渉しない分離実装。
+     このブロックを取り除けば従来版に戻る。
+   - 方式：PeerJS（オンライン選択時のみ CDN から遅延読み込み）による P2P。
+     ルームコード方式・ホスト権威型。
+   - ホスト：ゲーム状態をそのまま進行させ、約150msごとに状態スナップ
+     ショット（state の JSON コピー）をゲストへ配信する。
+   - ゲスト：自分の入力（2P割当キーボード／パッド1台目）をホストへ送る。
+     ローカルシミュレーション（inputUpdate／slc2CheckCooking）は停止し、
+     受け取ったスナップショットで state を置き換えて描画する。
+   - ホストはゲスト入力を既存のキーボード2P割当（WASD／F／G／左Shift／R）
+     として input.keys に合流させるため、既存の入力処理をそのまま使える。
+   ===================================================================== */
+(function(){
+var PREFIX='slc2-coop-';
+var PEERJS_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+var NET={role:null,peer:null,conn:null,code:'',live:false,started:false,hostPhase:'menu',lastMode:'menu',seq:0,
+  guestInput:{x:0,y:0,act:false,dash:false,drop:false,focus:false},keys:new Set(),savedAssign:null,
+  reconnects:0,finishShown:false,hostEnded:false,guestJoined:false,connOpenTimer:null};
+function el(id){return document.getElementById(id);}
+function send(obj){try{if(NET.conn&&NET.conn.open)NET.conn.send(obj);}catch(_){}}
+function makeCode(){var chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s;}
+
+/* ---------- DOM ---------- */
+var entry=document.createElement('button');
+entry.id='slc2on-entry';entry.type='button';entry.textContent='🌐 オンライン協力';
+entry.setAttribute('aria-label','オンライン協力プレイを開く');
+document.body.appendChild(entry);
+var root=document.createElement('div');
+root.id='slc2on-root';root.setAttribute('aria-label','オンライン協力プレイ');
+document.body.appendChild(root);
+entry.addEventListener('click',function(){showOnlineMenu();});
+function openRoot(html){root.innerHTML=html;root.classList.add('open');}
+function closeRoot(){root.classList.remove('open');root.innerHTML='';}
+function setStatus(t){var e=el('slc2on-status');if(e)e.textContent=t||'';}
+function setErr(t){var e=el('slc2on-err');if(e)e.textContent=t||'';}
+setInterval(function(){
+  entry.style.display=(!NET.live&&mode==='menu'&&!root.classList.contains('open'))?'':'none';
+},500);
+
+function showOnlineMenu(){
+  openRoot('<div class="slc2on-card"><h2>🌐 オンライン協力プレイ</h2>'+
+  '<p>へやを つくった人（ホスト）が「ルームコード」を あいてに つたえてね。<br>ホストが ゲームを すすめて、ゲストは 2P として いっしょに あそべるよ。</p>'+
+  '<p class="slc2on-note">※ インターネットに つながっている ときだけ あそべます。<br>※ ゲストは キーボード（WASD／F／G／左Shift／R）か ゲームパッドで あそべます。</p>'+
+  '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn pink" id="slc2on-host">🏠 へやをつくる（ホスト）</button>'+
+  '<button type="button" class="slc2on-btn blue" id="slc2on-joinopen">🔑 コードで はいる（ゲスト）</button></div>'+
+  '<div id="slc2on-joinarea"></div>'+
+  '<p class="slc2on-status" id="slc2on-status"></p><p class="slc2on-err" id="slc2on-err"></p>'+
+  '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn gray" id="slc2on-back">もどる</button></div></div>');
+  el('slc2on-host').addEventListener('click',hostRoom);
+  el('slc2on-joinopen').addEventListener('click',function(){
+    el('slc2on-joinarea').innerHTML='<p style="margin-top:12px"><input class="slc2on-input" id="slc2on-code" maxlength="6" placeholder="コード" autocomplete="off" aria-label="ルームコード"></p>'+
+    '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn green" id="slc2on-join">はいる</button></div>';
+    el('slc2on-join').addEventListener('click',function(){
+      var code=(el('slc2on-code').value||'').trim().toUpperCase();
+      if(code.length<4){setErr('コードを いれてね');return;}
+      joinRoom(code);
+    });
+  });
+  el('slc2on-back').addEventListener('click',function(){teardownPeer();closeRoot();});
+}
+function showError(msg){
+  openRoot('<div class="slc2on-card"><h2>⚠️ つながりませんでした</h2><p>'+msg+'</p>'+
+  '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn blue" id="slc2on-tomenu">オンライン選択へ もどる</button>'+
+  '<button type="button" class="slc2on-btn gray" id="slc2on-close">通常モードへ もどる</button></div></div>');
+  el('slc2on-tomenu').addEventListener('click',function(){teardownPeer();showOnlineMenu();});
+  el('slc2on-close').addEventListener('click',function(){teardownPeer();closeRoot();});
+}
+function showNotice(title,msg,btnLabel,onBtn){
+  openRoot('<div class="slc2on-card"><h2>'+title+'</h2><p>'+msg+'</p>'+
+  '<p class="slc2on-status" id="slc2on-status"></p>'+
+  '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn gray" id="slc2on-noticebtn">'+btnLabel+'</button></div></div>');
+  el('slc2on-noticebtn').addEventListener('click',onBtn);
+}
+
+/* ---------- PeerJS 遅延読み込み ---------- */
+function loadPeer(){
+  return new Promise(function(resolve,reject){
+    if(window.Peer)return resolve();
+    var sc=document.createElement('script');sc.src=PEERJS_URL;sc.async=true;
+    var to=setTimeout(function(){sc.remove();reject(new Error('timeout'));},12000);
+    sc.onload=function(){clearTimeout(to);window.Peer?resolve():reject(new Error('Peer undefined'));};
+    sc.onerror=function(){clearTimeout(to);sc.remove();reject(new Error('load failed'));};
+    document.head.appendChild(sc);
+  });
+}
+function teardownPeer(){
+  clearTimeout(NET.connOpenTimer);
+  try{if(NET.conn)NET.conn.close();}catch(_){}
+  try{if(NET.peer)NET.peer.destroy();}catch(_){}
+  NET.peer=null;NET.conn=null;NET.role=null;NET.live=false;NET.started=false;NET.guestJoined=false;NET.reconnects=0;NET.finishShown=false;NET.hostEnded=false;NET.hostPhase='menu';NET.lastMode='menu';
+  clearGuestKeys();
+  if(NET.savedAssign!==null){try{input.assign=NET.savedAssign;}catch(_){}NET.savedAssign=null;}
+}
+function clearGuestKeys(){
+  ['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','ShiftLeft','KeyR'].forEach(function(c){try{input.keys.delete(c);}catch(_){}});
+  NET.guestInput={x:0,y:0,act:false,dash:false,drop:false,focus:false};
+}
+
+/* ================= ホスト ================= */
+async function hostRoom(){
+  setErr('');setStatus('オンライン機能を 読み込んでいます…');
+  try{await loadPeer();}
+  catch(e){showError('オンライン機能を 読み込めませんでした。通信環境を 確認してから もう一度 お試しください。<br>通常モード（1人／ローカル2人）には 影響ありません。');return;}
+  teardownPeer();
+  NET.role='host';NET.code=makeCode();NET.lastMode=mode;
+  input.kbMode=true; /* ホスト側の開始条件（キーボード2Pと同条件）を満たす */
+  try{
+    NET.peer=new Peer(PREFIX+NET.code.toLowerCase());
+  }catch(e){showError('オンライン機能を 開始できませんでした。通常モードへ 戻れます。');return;}
+  NET.peer.on('open',function(){showHostLobby();});
+  NET.peer.on('connection',function(conn){acceptGuest(conn);});
+  NET.peer.on('disconnected',function(){try{NET.peer.reconnect();}catch(_){}});
+  NET.peer.on('error',function(err){
+    if(err&&err.type==='unavailable-id'){try{NET.peer.destroy();}catch(_){}NET.code=makeCode();NET.peer=new Peer(PREFIX+NET.code.toLowerCase());
+      NET.peer.on('open',function(){showHostLobby();});
+      NET.peer.on('connection',function(conn){acceptGuest(conn);});
+      NET.peer.on('error',function(){});return;}
+    if(root.classList.contains('open'))setErr('通信エラーが 発生しました（'+(err&&err.type||'unknown')+'）');
+  });
+}
+function showHostLobby(){
+  openRoot('<div class="slc2on-card"><h2>🏠 へやを つくりました</h2>'+
+  '<p>この ルームコードを あいてに つたえてね。</p><div class="slc2on-code">'+NET.code+'</div>'+
+  '<p class="slc2on-status" id="slc2on-status">ゲストの 参加を 待っています…</p><p class="slc2on-err" id="slc2on-err"></p>'+
+  '<p class="slc2on-note">ゲストが つながったら、この画面を 閉じて いつもの 流れで ステージと キャラを 選んで 開始してね（ホストが 1P、ゲストが 2P です）。</p>'+
+  '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn green" id="slc2on-start">とじて 準備をはじめる</button>'+
+  '<button type="button" class="slc2on-btn gray" id="slc2on-cancel">へやを 閉じる</button></div></div>');
+  el('slc2on-start').addEventListener('click',function(){closeRoot();});
+  el('slc2on-cancel').addEventListener('click',function(){teardownPeer();closeRoot();});
+}
+function acceptGuest(conn){
+  if(NET.conn&&NET.conn.open&&NET.conn!==conn){try{NET.conn.close();}catch(_){}}
+  NET.conn=conn;
+  conn.on('open',function(){
+    conn.send({t:'hello',v:1});
+    if(NET.guestJoined||NET.started){/* 再接続：現在の状態を送り直す */
+      if(state&&(mode==='play'||mode==='pause'||mode==='clear')){
+        conn.send({t:'start',level:level,crew:menuCrew.slice(0,2)});
+        conn.send({t:'state',seq:++NET.seq,s:snapshot()});
+        conn.send({t:'phase',phase:mode==='clear'?'clear':mode,timeout:!!(state&&!state.completed&&state.timeLeft<=0)});
+      }
+    }
+    var st=el('slc2on-status');if(st)st.textContent='ゲストが つながりました！ 画面を 閉じて 開始してね。';
+    showToast('🌐 ゲストが つながりました！',2.5);
+  });
+  conn.on('data',onHostData);
+  conn.on('close',onGuestGone);
+  conn.on('error',function(){});
+}
+function onGuestGone(){
+  if(NET.role!=='host')return;
+  NET.guestJoined=false;clearGuestKeys();
+  if(NET.started&&state&&(mode==='play'||mode==='pause')){
+    if(mode==='play')pauseGame();
+    send({t:'phase',phase:'pause'});
+    showNotice('📴 相手が 切断されました','相手との 接続が 切れたので ゲームを 一時停止しました。<br>へやは 開いたままです。相手が 同じコードで 入り直すと 続きから 再開できます。','対戦を 終了する',function(){teardownPeer();closeRoot();menu();});
+  }
+}
+function onHostData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='join'){NET.guestJoined=true;var st=el('slc2on-status');if(st)st.textContent='ゲストが つながりました！ 画面を 閉じて 開始してね。';}
+  else if(d.t==='input'&&d.input){NET.guestInput=d.input;applyGuestInput();}
+  else if(d.t==='focus'&&d.id){try{setFocus(1,d.id);}catch(_){}}
+  else if(d.t==='ctrl'){
+    if(d.act==='pause'&&mode==='play')pauseGame();
+    else if(d.act==='resume'&&mode==='pause')resume();
+    else if(d.act==='retry'&&mode==='clear'){try{startGame();}catch(_){}}
+    else if(d.act==='next'&&mode==='clear'){level=(level+1)%RECIPES.length;menuStage=level;try{startGame();}catch(_){}}
+    else if(d.act==='bye'){onGuestGone();}
+  }
+}
+function applyGuestInput(){
+  var g=NET.guestInput;
+  var map=[['KeyW',g.y<-0.3],['KeyS',g.y>0.3],['KeyA',g.x<-0.3],['KeyD',g.x>0.3],['KeyF',!!g.act],['KeyG',!!g.drop],['ShiftLeft',!!g.dash],['KeyR',!!g.focus]];
+  for(var i=0;i<map.length;i++){if(map[i][1])input.keys.add(map[i][0]);else input.keys.delete(map[i][0]);}
+}
+function snapshot(){
+  if(!state)return null;
+  var s=JSON.parse(JSON.stringify(state));s.events=[];return s;
+}
+/* ホスト：状態遷移の検出とスナップショット配信 */
+setInterval(function(){
+  if(NET.role!=='host'||!NET.conn||!NET.conn.open)return;
+  if(mode!==NET.lastMode){
+    if(mode==='play'&&!NET.started){
+      NET.started=true;NET.finishShown=false;
+      send({t:'start',level:level,crew:menuCrew.slice(0,2)});
+    }else if(mode==='pause'){
+      send({t:'state',seq:++NET.seq,s:snapshot()});
+      send({t:'phase',phase:'pause'});
+    }else if(mode==='play'&&NET.lastMode==='pause'){
+      send({t:'phase',phase:'play'});
+    }else if(mode==='clear'){
+      send({t:'state',seq:++NET.seq,s:snapshot()});
+      send({t:'phase',phase:'clear',timeout:!!(state&&!state.completed&&state.timeLeft<=0)});
+      NET.started=false;
+    }else if(mode==='menu'&&NET.started){
+      send({t:'phase',phase:'menu'});NET.started=false;
+    }
+    NET.lastMode=mode;
+  }
+  if(mode==='play'&&NET.started)send({t:'state',seq:++NET.seq,s:snapshot()});
+},150);
+
+/* ================= ゲスト ================= */
+async function joinRoom(code){
+  setErr('');setStatus('オンライン機能を 読み込んでいます…');
+  try{await loadPeer();}
+  catch(e){showError('オンライン機能を 読み込めませんでした。通信環境を 確認してから もう一度 お試しください。<br>通常モード（1人／ローカル2人）には 影響ありません。');return;}
+  teardownPeer();
+  NET.role='guest';NET.code=code;NET.reconnects=0;
+  try{NET.peer=new Peer();}
+  catch(e){showError('オンライン機能を 開始できませんでした。通常モードへ 戻れます。');return;}
+  NET.peer.on('open',function(){dialHost();});
+  NET.peer.on('disconnected',function(){try{NET.peer.reconnect();}catch(_){}});
+  NET.peer.on('error',function(err){
+    if(err&&err.type==='peer-unavailable'){
+      if(NET.live||NET.reconnects>0){scheduleReconnect();}
+      else showError('その コードの へやが 見つかりませんでした。コードを 確認してね。');
+    }else if(root.classList.contains('open')){setErr('通信エラーが 発生しました（'+(err&&err.type||'unknown')+'）');}
+  });
+}
+function dialHost(){
+  var conn;
+  try{conn=NET.peer.connect(PREFIX+NET.code.toLowerCase(),{reliable:true});}
+  catch(e){scheduleReconnect();return;}
+  bindGuestConn(conn);
+}
+function bindGuestConn(conn){
+  NET.conn=conn;
+  clearTimeout(NET.connOpenTimer);
+  NET.connOpenTimer=setTimeout(function(){
+    if(NET.conn===conn&&!conn.open){try{conn.close();}catch(_){}scheduleReconnect();}
+  },8000);
+  conn.on('open',function(){
+    clearTimeout(NET.connOpenTimer);
+    NET.reconnects=0;
+    conn.send({t:'join',v:1});
+    openRoot('<div class="slc2on-card"><h2>🌐 つながりました</h2><p>ホストが ゲームを 開始するのを 待っています…</p>'+
+    '<p class="slc2on-note">あなたは 2P です。キーボード（WASD：移動／F：作業／G：置く／左Shift：てきぱき／R：目標切替）か ゲームパッドで あそべます。</p>'+
+    '<div class="slc2on-btnrow"><button type="button" class="slc2on-btn gray" id="slc2on-leave">退室する</button></div></div>');
+    el('slc2on-leave').addEventListener('click',function(){send({t:'ctrl',act:'bye'});teardownPeer();closeRoot();});
+  });
+  conn.on('data',onGuestData);
+  conn.on('close',function(){if(NET.role==='guest')scheduleReconnect();});
+  conn.on('error',function(){});
+}
+function scheduleReconnect(){
+  if(NET.role!=='guest')return;
+  if(!NET.live&&!NET.started){showError('ホストとの 接続が 切れました。へやが 閉じられたか、通信が 切れた 可能性があります。');return;}
+  NET.reconnects++;
+  if(NET.reconnects>5){
+    showNotice('📴 接続が 切れました','ホストとの 接続が 切れて、再接続できませんでした。','タイトルへ 戻る',function(){teardownPeer();closeRoot();menu();});
+    return;
+  }
+  showNotice('📴 接続が 切れました','ホストとの 接続が 切れました。再接続しています…（'+NET.reconnects+'/5）','あきらめて 戻る',function(){teardownPeer();closeRoot();menu();});
+  setTimeout(function(){if(NET.role==='guest'&&NET.peer){if(NET.peer.disconnected){try{NET.peer.reconnect();}catch(_){}}dialHost();}},3000);
+}
+function beginGuestGame(lv,crewArr){
+  NET.live=true;NET.started=true;NET.finishShown=false;NET.hostEnded=false;NET.hostPhase='play';
+  input.kbMode=true;slc2SetupConfirmed=true;
+  if(NET.savedAssign===null)NET.savedAssign=input.assign.slice();
+  input.assign=[-1,-1]; /* ゲスト側パッドはローカル描画に使わない（入力は送信専用） */
+  menuCrew=(crewArr&&crewArr.length>=2)?crewArr.slice(0,2):menuCrew;
+  level=lv;menuStage=lv;
+  closeRoot();
+  startGame();
+}
+function onGuestData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='start'){beginGuestGame(d.level,d.crew);}
+  else if(d.t==='state'){
+    if(NET.live&&d.s){state=d.s;needsTaskRender=true;}
+  }
+  else if(d.t==='phase'){
+    if(d.phase==='pause'){NET.hostPhase='pause';if(mode==='play'){mode='pause';pausePanel();}}
+    else if(d.phase==='play'){NET.hostPhase='play';if(mode==='pause'){hidePanel();mode='play';}}
+    else if(d.phase==='clear'){
+      NET.hostPhase='clear';NET.hostEnded=true;
+      if(!NET.finishShown){NET.finishShown=true;origFinishPanel(!!d.timeout);}
+    }
+    else if(d.phase==='menu'){
+      NET.live=false;NET.started=false;
+      showNotice('🏠 ホストが 終了しました','ホストが ゲームを 終了しました。','タイトルへ 戻る',function(){teardownPeer();closeRoot();menu();});
+    }
+  }
+}
+/* ゲスト入力の送信（キーボード＋パッド1台目） */
+var GUEST_CODES=['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyR','ShiftLeft'];
+window.addEventListener('keydown',function(e){
+  if(NET.role!=='guest'||!NET.live)return;
+  if(e.code==='Escape'||e.code==='KeyP'){
+    e.preventDefault();e.stopPropagation();
+    if(NET.hostPhase==='play')send({t:'ctrl',act:'pause'});
+    else if(NET.hostPhase==='pause')send({t:'ctrl',act:'resume'});
+    return;
+  }
+  if(GUEST_CODES.indexOf(e.code)>=0){NET.keys.add(e.code);e.preventDefault();e.stopPropagation();}
+},true);
+window.addEventListener('keyup',function(e){
+  if(NET.role!=='guest'||!NET.live)return;
+  if(GUEST_CODES.indexOf(e.code)>=0){NET.keys.delete(e.code);e.preventDefault();e.stopPropagation();}
+},true);
+setInterval(function(){
+  if(NET.role!=='guest'||!NET.live||!NET.conn||!NET.conn.open)return;
+  var k=NET.keys;
+  var inp={x:(k.has('KeyD')?1:0)-(k.has('KeyA')?1:0),y:(k.has('KeyS')?1:0)-(k.has('KeyW')?1:0),
+    act:k.has('KeyF'),dash:k.has('ShiftLeft'),drop:k.has('KeyG'),focus:k.has('KeyR')};
+  try{
+    var pads=navigator.getGamepads?navigator.getGamepads():[];
+    var gp=null;for(var i=0;i<pads.length;i++){if(pads[i]){gp=pads[i];break;}}
+    if(gp){
+      var ax=gp.axes&&Math.abs(gp.axes[0])>0.3?gp.axes[0]:0, ay=gp.axes&&Math.abs(gp.axes[1])>0.3?gp.axes[1]:0;
+      if(ax)inp.x=ax;if(ay)inp.y=ay;
+      var b=function(n){return !!(gp.buttons&&gp.buttons[n]&&gp.buttons[n].pressed);};
+      if(b(15))inp.x=1;if(b(14))inp.x=-1;if(b(13))inp.y=1;if(b(12))inp.y=-1;
+      inp.act=inp.act||b(0);inp.drop=inp.drop||b(1);inp.focus=inp.focus||b(3);inp.dash=inp.dash||b(4)||b(5);
+    }
+  }catch(_){}
+  send({t:'input',input:inp});
+},50);
+/* ゲスト時：パネルボタンをホストへの依頼に読み替える */
+document.addEventListener('click',function(e){
+  if(NET.role!=='guest'||!NET.live)return;
+  var t=e.target;
+  var taskBtn=t.closest?t.closest('.task[data-tid]'):null;
+  if(taskBtn&&mode==='play'){e.preventDefault();e.stopPropagation();send({t:'focus',id:taskBtn.dataset.tid});return;}
+  var btn=t.closest?t.closest('button'):null;if(!btn)return;
+  var id=btn.id;
+  if(id==='resumeBtn'){e.preventDefault();e.stopPropagation();send({t:'ctrl',act:'resume'});}
+  else if(id==='retryBtn'){e.preventDefault();e.stopPropagation();send({t:'ctrl',act:'retry'});}
+  else if(id==='nextStageBtn'){e.preventDefault();e.stopPropagation();send({t:'ctrl',act:'next'});}
+  else if(id==='pauseHome'||id==='clearHome'){e.preventDefault();e.stopPropagation();send({t:'ctrl',act:'bye'});teardownPeer();closeRoot();menu();}
+  else if(id==='pausePads'){e.preventDefault();e.stopPropagation();showToast('🌐 オンライン中は コントローラー設定は ホスト側で行います',2.5);}
+  else if(id==='btnPause'){e.preventDefault();e.stopPropagation();if(NET.hostPhase==='play')send({t:'ctrl',act:'pause'});else if(NET.hostPhase==='pause')send({t:'ctrl',act:'resume'});}
+},true);
+/* ゲスト時：ローカルシミュレーション停止（描画はスナップショットで行う） */
+var origInputUpdate=inputUpdate,origCooking=slc2CheckCooking,origFinishPanel=finishPanel;
+inputUpdate=function(dt){if(NET.role==='guest'&&NET.live)return;return origInputUpdate(dt);};
+slc2CheckCooking=function(dt){if(NET.role==='guest'&&NET.live)return;return origCooking(dt);};
+finishPanel=function(timeout){if(NET.role==='guest'&&NET.live&&!NET.hostEnded)return;return origFinishPanel(timeout);};
+window.__SLC2_ONLINE={net:NET,version:1};
+})();
+<\/script>
+
+<style id="slc2-4p-style">
+#slc4p-entry{position:fixed;left:14px;bottom:14px;z-index:99990;border:1.5px solid rgba(168,215,214,.9);border-radius:999px;background:linear-gradient(140deg,rgba(255,255,252,.94),rgba(218,249,244,.88));box-shadow:0 4px 14px rgba(13,71,86,.25);color:#17566c;font-weight:900;font-size:15px;padding:11px 18px;cursor:pointer;font-family:inherit}
+#slc4p-root{position:fixed;inset:0;z-index:99992;display:none;align-items:center;justify-content:center;background:rgba(10,40,50,.45);padding:16px;box-sizing:border-box}
+#slc4p-root.open{display:flex}
+.slc4p-card{background:linear-gradient(160deg,rgba(255,255,253,.97),rgba(230,250,246,.95));border:1.5px solid rgba(168,215,214,.9);border-radius:20px;box-shadow:0 10px 34px rgba(13,71,86,.35);color:#17566c;max-width:560px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;padding:22px 20px;box-sizing:border-box;text-align:center;font-family:inherit}
+.slc4p-card h2{margin:4px 0 10px;font-size:1.35rem;color:#0f4c63}
+.slc4p-card p{margin:8px 0;line-height:1.65;font-size:.95rem}
+.slc4p-btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.slc4p-btn{border:none;border-radius:999px;padding:12px 20px;font-size:1rem;font-weight:900;cursor:pointer;color:#fff;font-family:inherit;box-shadow:0 3px 10px rgba(13,71,86,.25)}
+.slc4p-btn.pink{background:linear-gradient(135deg,#ff8fb8,#e2548f)}
+.slc4p-btn.green{background:linear-gradient(135deg,#7ed491,#35a05a)}
+.slc4p-btn.gray{background:linear-gradient(135deg,#b9c6cc,#8496a0)}
+.slc4p-note{font-size:.82rem;color:#5b7d89}
+.slc4p-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0}
+.slc4p-row select{font:inherit;font-weight:800;color:#17566c;border:2px solid #53b7ab;border-radius:10px;padding:7px 10px}
+body.slc4p-on #gameBottom{flex-wrap:wrap;justify-content:center;row-gap:5px}
+body.slc4p-on #gameBottom .playerStrip{min-width:0;width:calc(50% - 4px);max-width:none;padding:4px 8px}
+body.slc4p-on .playerStrip .playerTitle{font-size:11px}
+body.slc4p-on .playerStrip .playerMsg{font-size:10px}
+body.slc4p-on .focusSelect{grid-template-columns:repeat(4,minmax(0,1fr))}
+</style>
+<script id="slc2-4p">
+'use strict';
+/* =====================================================================
+   SCHOOL LUNCH COOK 2 4人プレイ（追加レイヤー）
+   - 既定はOFF。OFFの間は従来の1人/2人プレイに一切干渉しない。
+   - ON時はエンジン側の人数変数 slc2PlayerCount を4にするだけ。
+     3P/4Pの入力（パッド3・4本目／キーボード追加割当）はエンジン側の
+     一般化された処理（padFor / inputUpdate / movePlayer）が担う。
+   - 連携ボーナスは「直近の作業者同士（6秒以内・別プレイヤー）」の
+     既存判定のまま4人でも成立する。受け渡し+50も人数非依存。
+   ===================================================================== */
+(function(){
+var P4={enabled:false,kb:false,savedKbMode:null};
+function el(id){return document.getElementById(id);}
+var entry=document.createElement('button');
+entry.id='slc4p-entry';entry.type='button';entry.textContent='👨‍👩‍👧‍👦 4人プレイ';
+entry.setAttribute('aria-label','4人プレイの設定を開く');
+document.body.appendChild(entry);
+var root=document.createElement('div');
+root.id='slc4p-root';root.setAttribute('aria-label','4人プレイ設定');
+document.body.appendChild(root);
+function openRoot(html){root.innerHTML=html;root.classList.add('open');}
+function closeRoot(){root.classList.remove('open');root.innerHTML='';}
+entry.addEventListener('click',showMenu);
+setInterval(function(){
+  entry.style.display=((mode==='menu'||mode==='pads')&&!root.classList.contains('open'))?'':'none';
+  entry.textContent=P4.enabled?'👨‍👩‍👧‍👦 4人プレイ：ON':'👨‍👩‍👧‍👦 4人プレイ';
+},500);
+function crewOptions(sel){return crew.map(function(c){return '<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+c.name+'</option>';}).join('');}
+function padCount(){try{return getPads().length;}catch(_){return 0;}}
+function showMenu(){
+  openRoot('<div class="slc4p-card"><h2>👨‍👩‍👧‍👦 4人プレイ</h2>'+
+  '<p>みんなで 給食づくり！ 3人目・4人目が くわわって、4人で 協力できるよ。<br>注文・制限時間は 2人のときと 同じ。役割を 分担して 星3つを めざそう！</p>'+
+  '<p>現在の状態：<b id="slc4p-state">'+(P4.enabled?'ON（4人モード）':'OFF（通常の2人モード）')+'</b>／ 接続中のパッド：<b>'+padCount()+' 本</b></p>'+
+  '<div class="slc4p-row"><label>3P <select id="slc4p-crew2">'+crewOptions(menuCrew[2]||'fox')+'</select></label>'+
+  '<label>4P <select id="slc4p-crew3">'+crewOptions(menuCrew[3]||'piyo')+'</select></label></div>'+
+  '<div class="slc4p-btnrow"><button type="button" class="slc4p-btn '+(P4.enabled?'gray':'pink')+'" id="slc4p-toggle">'+(P4.enabled?'4人プレイを OFFにする':'4人プレイを ONにする')+'</button>'+
+  '<button type="button" class="slc4p-btn '+(P4.kb?'gray':'green')+'" id="slc4p-kb">'+(P4.kb?'⌨️ キーボード4人：ON（タップでOFF）':'⌨️ キーボード4人：OFF（タップでON）')+'</button></div>'+
+  '<p class="slc4p-note">🎮 おすすめは ゲームパッド4本です（接続した順に 1P→2P→3P→4P）。<br>'+
+  '⌨️ キーボード追加割当：3P＝I・J・K・L 移動／U 作業／O 置く／H てきぱき／; 目標切替、4P＝テンキー8・4・2・6 移動／テンキー9 作業／テンキー3 置く／テンキーEnter てきぱき／テンキー. 目標切替。<br>'+
+  '※ キーボードは同時押しの上限があり、4人同時操作では反応しないキーが出ることがあります。テンキーのないキーボードでは4P割当は使えません。<br>'+
+  '※ 3P・4Pの作業ボタンは標準（Aボタン）固定です。ONにしたあとは、いつもの手順（コントローラー設定→ステージ→キャラクター→開始）で始められます。1P・2Pのキャラクターは次の画面で選べます。</p>'+
+  '<div class="slc4p-btnrow"><button type="button" class="slc4p-btn gray" id="slc4p-back">もどる</button></div></div>');
+  el('slc4p-toggle').addEventListener('click',function(){
+    if(P4.enabled)disable4P();else enable4P(el('slc4p-crew2').value,el('slc4p-crew3').value);
+    showMenu();
+  });
+  el('slc4p-kb').addEventListener('click',function(){
+    P4.kb=!P4.kb;
+    if(P4.kb){if(P4.savedKbMode===null)P4.savedKbMode=input.kbMode;input.kbMode=true;if(!P4.enabled)enable4P(el('slc4p-crew2').value,el('slc4p-crew3').value);}
+    else if(!P4.enabled){input.kbMode=P4.savedKbMode===null?input.kbMode:P4.savedKbMode;P4.savedKbMode=null;}
+    else{input.kbMode=P4.savedKbMode===null?false:P4.savedKbMode;P4.savedKbMode=null;}
+    showMenu();
+  });
+  el('slc4p-back').addEventListener('click',closeRoot);
+  var c2=el('slc4p-crew2'),c3=el('slc4p-crew3');
+  if(c2)c2.addEventListener('change',function(){if(P4.enabled)menuCrew[2]=c2.value;});
+  if(c3)c3.addEventListener('change',function(){if(P4.enabled)menuCrew[3]=c3.value;});
+}
+function ensureStrips(){
+  var gb=el('gameBottom');if(!gb)return;
+  for(var i=2;i<4;i++){
+    if(el('strip'+i))continue;
+    var d=document.createElement('div');
+    d.id='strip'+i;d.className='playerStrip';d.style.setProperty('--clr',['#36b5d4','#ec91b9','#7ed957','#b78ae0'][i]);
+    d.innerHTML='<div class="playerTitle"><span id="playerName'+i+'">'+(i+1)+'P</span><b id="padStatus'+i+'">接続待ち</b></div><div class="staminaTrack"><em id="stamina'+i+'"></em></div><div class="playerMsg" id="playerMsg'+i+'">手洗いから始めよう</div>';
+    gb.appendChild(d);
+  }
+  var fs=document.querySelector('.focusSelect');
+  if(fs&&!el('focusOwner2')){
+    for(var j=2;j<4;j++){
+      var b=document.createElement('button');
+      b.type='button';b.id='focusOwner'+j;b.textContent=(j+1)+'P の目標';b.setAttribute('aria-pressed','false');
+      (function(idx,btn){btn.addEventListener('click',function(){taskControlOwner=idx;needsTaskRender=true;if(typeof refreshTaskList==='function')refreshTaskList();});})(j,b);
+      fs.appendChild(b);
+    }
+  }
+}
+function enable4P(c2,c3){
+  P4.enabled=true;slc2PlayerCount=4;
+  menuCrew=[menuCrew[0]||'fupyon',menuCrew[1]||'shiroppu',c2||'fox',c3||'piyo'];
+  document.body.classList.add('slc4p-on');ensureStrips();
+  if(typeof showToast==='function')showToast('👨‍👩‍👧‍👦 4人プレイON！ パッド4本（またはキーボード4人）で開始できます',2.5);
+}
+function disable4P(){
+  P4.enabled=false;slc2PlayerCount=2;menuCrew=menuCrew.slice(0,2);
+  document.body.classList.remove('slc4p-on');
+  for(var i=2;i<4;i++){var s=el('strip'+i);if(s)s.remove();var f=el('focusOwner'+i);if(f)f.remove();}
+  if(P4.kb){P4.kb=false;input.kbMode=P4.savedKbMode===null?false:P4.savedKbMode;P4.savedKbMode=null;}
+}
+/* ヘルプへの追記（4人ON時のみ、既存文は無変更） */
+var origHelp=help;
+help=function(from){
+  origHelp(from);
+  if(!P4.enabled)return;
+  var box=document.querySelector('#panel .instructions');if(!box)return;
+  var d=document.createElement('div');
+  d.innerHTML='<b>👨‍👩‍👧‍👦 4人プレイ中</b>3P：パッド3本目、または I・J・K・L 移動／U 作業／O 置く／H てきぱき／; 目標切替<br>4P：パッド4本目、または テンキー8・4・2・6 移動／テンキー9 作業／テンキー3 置く／テンキーEnter てきぱき／テンキー. 目標切替<br>連携ボーナスは「直近に作業を終えた仲間と6秒以内に続けて完了」で +60点。誰の組み合わせでもOK！';
+  box.appendChild(d);
+};
+window.__SLC4P={state:P4,enable:function(){enable4P('fox','piyo');},disable:disable4P,setKb:function(v){P4.kb=!!v;if(v){if(P4.savedKbMode===null)P4.savedKbMode=input.kbMode;input.kbMode=true;}return P4.kb;},count:function(){return slc2PlayerCount;}};
+})();
+<\/script>
 </body></html>
 </script>
 
