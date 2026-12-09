@@ -7,7 +7,7 @@ for(const type of ['keydown','keyup'])document.addEventListener(type,e=>{
    e.preventDefault();e.stopImmediatePropagation();
  }
 },true);
-})();</script><meta charset="utf-8"><meta name="slc-build" content="16.39"><meta http-equiv="Cache-Control" content="no-cache, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><!-- Unified v16.34: same index.html for PC, iPhone, iPad and Android. --><meta name="theme-color" content="#205779"><style id="slcInitialPaintLock1619">/* Before any game artwork or inline display:flex: preserve the hidden attribute on first paint. */
+})();</script><meta charset="utf-8"><meta name="slc-build" content="16.40"><meta http-equiv="Cache-Control" content="no-cache, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"><!-- Unified v16.34: same index.html for PC, iPhone, iPad and Android. --><meta name="theme-color" content="#205779"><style id="slcInitialPaintLock1619">/* Before any game artwork or inline display:flex: preserve the hidden attribute on first paint. */
 #slcModePicker[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
 #slcModePicker:not([hidden]){display:flex!important}
 #slcStudioBoot{isolation:isolate}
@@ -3575,7 +3575,7 @@ button,.btn,.muteb,.levelbtn,.bannerbtn,.miniPrimary,.handFoamPrimary,.qualityCh
  #slcModePicker .slcModePortrait img{max-height:100%!important;}
 }
 </style>
-<meta name="studiotomo-release-version" content="16.39"><style id="slcStartupFlow1616">
+<meta name="studiotomo-release-version" content="16.40"><style id="slcStartupFlow1616">
 #slcStudioBoot{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(ellipse at 50% 45%,#fffdf6 5%,#f0f8f4 65%,#d9eee9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.7vh,17px);padding:24px;box-sizing:border-box}
 #slcStudioBoot img{display:block;max-width:min(68vw,490px);max-height:min(67dvh,530px);width:auto;height:auto;object-fit:contain}
 #slcStudioBoot .slcStudioVersion{font:800 clamp(15px,2.5vw,24px)/1.4 system-ui,'Yu Gothic',sans-serif;letter-spacing:.09em;color:#713d2e}
@@ -13915,12 +13915,12 @@ body.slcModeOneSelected #slcCombinedModeReturn,body.slcModeTwoSelected #slcCombi
 #slcModePicker #slcModeOne.slcInitialMode{border-color:#f6b452!important;box-shadow:0 0 0 3px #ffecae,0 7px 22px rgba(255,179,65,.4)!important}
 #slcModePicker #slcModeOne:focus-visible{outline:3px solid #ffb946!important;outline-offset:2px}
 </style>
-<script id="studiotomoVersionManager" data-game-id="school-lunch-cook" data-game-version="16.39" data-update-strategy="network-first">
+<script id="studiotomoVersionManager" data-game-id="school-lunch-cook" data-game-version="16.40" data-update-strategy="network-first">
 /* STUDIOTOMO Ver.16.38 — self-contained PC and mobile; non-blocking online update check. */
 (()=>{'use strict';
  const script=document.currentScript;
  if(!script)return;
- const APP='school-lunch-cook', CURRENT=script.dataset.gameVersion||'16.39';
+ const APP='school-lunch-cook', CURRENT=script.dataset.gameVersion||'16.40';
  if(window.__SLCUpdate?.app===APP)return;
  const state=window.__SLCUpdate={app:APP,current:CURRENT,status:'initializing',lastChecked:0,available:null,checks:0,workerStatus:'pending'};
  const isOnlineSite=/^https?:$/.test(location.protocol);
@@ -14795,7 +14795,7 @@ button,.btn,.muteb,.levelbtn,.qualityChoice,.startBtnBig,.finishButton,
 }
 </style>
 
-<!-- GameSir Tegenaria Lite / Bluetooth ABXY: reliable controller bridge v16.39 -->
+<!-- GameSir Tegenaria Lite / Bluetooth ABXY: reliable controller bridge v16.40 -->
 <style id="slcGamepadBridge1634CSS">
 #slcPadConnectionButton{display:none;position:fixed;z-index:2147483100;top:10px;right:12px;align-items:center;gap:5px;border:1px solid #b5d5df;border-radius:10px;background:#f8fffc;color:#225b75;padding:5px 9px;font-size:12px;font-weight:900;white-space:nowrap;cursor:pointer}
 #slcPadConnectionButton.visible{display:inline-flex}
@@ -16321,4 +16321,108 @@ html body .guideEyebrow:not(#slcA):not(#slcB),html body .guideEyebrow span:not(#
 }
 @media (prefers-contrast:more){html body .safetyKicker span:not(#slcA):not(#slcB),html body .guideEyebrow span:not(#slcA):not(#slcB){font-weight:900!important}}
 </style>
+<style id="slc1640FullscreenGlass">
+/* v16.40: 全画面表示ボタン。左端・縦中央に固定した小さなガラスボタン。
+   既存UI（上部のヒント/ヘッダー、右側のHUD・ズーム、下部の操作ボタン列）とは重ならない位置。
+   メニュー等のオーバーレイ(#overlay z-index:125)より下に置くため、表示されるのはプレイ中だけ。 */
+#slcFsBtn{
+  position:fixed!important;
+  left:max(6px,env(safe-area-inset-left,0px))!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  z-index:60!important;
+  width:40px!important;height:40px!important;
+  min-width:40px!important;min-height:40px!important;
+  padding:0!important;margin:0!important;
+  display:none;
+  align-items:center!important;justify-content:center!important;
+  border-radius:12px!important;
+  border:1px solid rgba(255,255,255,.65)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(238,249,252,.55))!important;
+  -webkit-backdrop-filter:blur(10px) saturate(1.4)!important;
+  backdrop-filter:blur(10px) saturate(1.4)!important;
+  box-shadow:0 2px 8px rgba(32,80,100,.18)!important;
+  color:#205a70!important;
+  cursor:pointer!important;
+  opacity:.82!important;
+  touch-action:manipulation!important;
+  -webkit-tap-highlight-color:transparent!important;
+}
+#slcFsBtn.slcFsOn{display:flex!important}
+#slcFsBtn:hover,#slcFsBtn:focus-visible{opacity:1!important}
+#slcFsBtn:active{transform:translateY(-50%) scale(.94)!important}
+#slcFsBtn:focus-visible{outline:3px solid #ffa34d!important;outline-offset:2px!important}
+#slcFsBtn svg{width:20px!important;height:20px!important;display:block!important;pointer-events:none!important}
+#slcFsBtn .slcFsExitIcon{display:none!important}
+#slcFsBtn[aria-pressed="true"] .slcFsExitIcon{display:block!important}
+#slcFsBtn[aria-pressed="true"] .slcFsEnterIcon{display:none!important}
+@media (max-height:470px){
+  #slcFsBtn{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;border-radius:10px!important}
+  #slcFsBtn svg{width:17px!important;height:17px!important}
+}
+@media (prefers-reduced-motion:reduce){#slcFsBtn{transition:none!important}}
+</style>
+<script id="slc1640FullscreenScript">
+/* v16.40: 全画面表示の切り替え（追加レイヤー・既存処理は変更しない）。
+   Fullscreen API（標準/webkit）に対応する環境でのみボタンを表示する。
+   iPhone Safariなど未対応の環境ではボタンを出さない（押せない嘘ボタンにしない）。 */
+(function(){'use strict';
+  var doc=document, root=doc.documentElement;
+  function fsElement(){return doc.fullscreenElement||doc.webkitFullscreenElement||null;}
+  function canRequest(){
+    if(!(root.requestFullscreen||root.webkitRequestFullscreen))return false;
+    if(doc.fullscreenEnabled===false&&!doc.webkitFullscreenEnabled)return false;
+    return true;
+  }
+  if(!canRequest())return;
+  var btn=doc.createElement('button');
+  btn.id='slcFsBtn';
+  btn.type='button';
+  btn.setAttribute('aria-label','全画面表示');
+  btn.setAttribute('aria-pressed','false');
+  btn.title='全画面表示';
+  btn.innerHTML='<svg class="slcFsEnterIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3.5H5A1.5 1.5 0 0 0 3.5 5v3.5"/><path d="M15.5 3.5H19A1.5 1.5 0 0 1 20.5 5v3.5"/><path d="M20.5 15.5V19A1.5 1.5 0 0 1 19 20.5h-3.5"/><path d="M8.5 20.5H5A1.5 1.5 0 0 1 3.5 19v-3.5"/></svg>'
+    +'<svg class="slcFsExitIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 7H8a1 1 0 0 0-1 1v2"/><path d="M14 7h2a1 1 0 0 1 1 1v2"/><path d="M17 14v2a1 1 0 0 1-1 1h-2"/><path d="M10 17H8a1 1 0 0 1-1-1v-2"/></svg>';
+  doc.body.appendChild(btn);
+  /* メニュー・設定などのオーバーレイ表示中は隠す（プレイ中だけ出す）。
+     レイアウト世代によって #overlay の z-index が 10 の場合があり、
+     そのままだとスマホのメニューでボタンがパネルに重なってしまうため。 */
+  var overlay=doc.getElementById('overlay');
+  function syncVis(){
+    var show=!overlay||overlay.classList.contains('hidden');
+    btn.classList.toggle('slcFsOn',show);
+  }
+  if(overlay&&window.MutationObserver){
+    new MutationObserver(syncVis).observe(overlay,{attributes:true,attributeFilter:['class']});
+  }
+  syncVis();
+  function sync(){
+    var on=!!fsElement();
+    btn.setAttribute('aria-pressed',String(on));
+    btn.setAttribute('aria-label',on?'全画面を終わる':'全画面表示');
+    btn.title=on?'全画面を終わる':'全画面表示';
+  }
+  btn.addEventListener('pointerdown',function(e){e.stopPropagation();});
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    try{
+      if(fsElement()){
+        var exit=doc.exitFullscreen||doc.webkitExitFullscreen;
+        if(exit){var p=exit.call(doc);if(p&&p.catch)p.catch(function(){});}
+      }else if(root.requestFullscreen){
+        var r;
+        try{r=root.requestFullscreen({navigationUI:'hide'});}catch(_){r=root.requestFullscreen();}
+        if(r&&r.catch)r.catch(function(){});
+      }else if(root.webkitRequestFullscreen){
+        root.webkitRequestFullscreen();
+      }
+    }catch(_){/* 失敗時は何もしない（壊れた見た目にしない） */}
+    btn.blur();
+    setTimeout(sync,60);
+  });
+  doc.addEventListener('fullscreenchange',sync);
+  doc.addEventListener('webkitfullscreenchange',sync);
+  sync();
+})();
+</script>
 </body></html>
